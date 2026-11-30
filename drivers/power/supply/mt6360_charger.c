@@ -531,6 +531,11 @@ static int mt6360_charger_set_property(struct power_supply *psy,
 static int mt6360_charger_property_is_writeable(struct power_supply *psy,
 					       enum power_supply_property psp)
 {
+	struct mt6360_chg_info *mci = power_supply_get_drvdata(psy);
+
+	if (device_property_read_bool(mci->dev, "richtek,keep-boot-config"))
+		return 0;
+
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT:
@@ -667,10 +672,12 @@ static void mt6360_handle_chrdet_ext_evt(struct mt6360_chg_info *mci)
 	}
 	mci->pwr_rdy = pwr_rdy;
 	dev_dbg(mci->dev, "Received vbus interrupt, pwr_rdy = %d\n", pwr_rdy);
+	power_supply_changed(mci->psy);
+	if (device_property_read_bool(mci->dev, "richtek,keep-boot-config"))
+		goto out;
+
 	if (!pwr_rdy) {
 		mci->psy_usb_type = POWER_SUPPLY_USB_TYPE_UNKNOWN;
-		power_supply_changed(mci->psy);
-
 	}
 	ret = regmap_update_bits(mci->regmap,
 				 MT6360_PMU_DEVICE_TYPE,
@@ -803,12 +810,16 @@ static int mt6360_charger_probe(struct platform_device *pdev)
 	if (!mci->regmap)
 		return dev_err_probe(&pdev->dev, -ENODEV, "Failed to get parent regmap\n");
 
-	ret = mt6360_chg_init_setting(mci);
-	if (ret)
-		return dev_err_probe(&pdev->dev, ret, "Failed to initial setting\n");
+	if (!device_property_read_bool(mci->dev, "richtek,keep-boot-config")) {
+		ret = mt6360_chg_init_setting(mci);
+		if (ret)
+			return dev_err_probe(&pdev->dev, ret, "Failed to initial setting\n");
+	}
 
 	memcpy(&mci->psy_desc, &mt6360_charger_desc, sizeof(mci->psy_desc));
 	mci->psy_desc.name = dev_name(&pdev->dev);
+	if (device_property_read_bool(&pdev->dev, "richtek,report-mains"))
+		mci->psy_desc.type = POWER_SUPPLY_TYPE_MAINS;
 	charger_cfg.drv_data = mci;
 	charger_cfg.fwnode = dev_fwnode(&pdev->dev);
 	mci->psy = devm_power_supply_register(&pdev->dev,
@@ -821,6 +832,11 @@ static int mt6360_charger_probe(struct platform_device *pdev)
 	ret = mt6360_chg_irq_register(pdev);
 	if (ret)
 		return dev_err_probe(&pdev->dev, ret, "Failed to register irqs\n");
+
+	if (device_property_read_bool(mci->dev, "richtek,keep-boot-config")) {
+		schedule_work(&mci->chrdet_work);
+		return 0;
+	}
 
 	config.dev = &pdev->dev;
 	config.regmap = mci->regmap;

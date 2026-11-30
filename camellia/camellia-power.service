@@ -1,0 +1,12 @@
+[Unit]
+Description=Camellia battery and charging
+After=display-manager.service
+Before=camellia-wifi.service
+
+[Service]
+Type=oneshot
+ExecStart=/run/camellia-power/start
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

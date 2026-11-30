@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&wifi_pinctrl {
+    i2c5_pins: i2c5-pins {
+        pins {
+            pinmux = <0x6b01 0x6c01>;
+        };
+    };
+};
+
+&{/soc} {
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    i2c_w: clock-controller@11e03000 {
+        compatible = "mediatek,mt6833-imp-iic-wrap-w", "syscon";
+        reg = <0 0x11e03000 0 0x1000>;
+        #clock-cells = <1>;
+    };
+
+    i2c@11e01000 {
+        compatible = "mediatek,mt8192-i2c";
+        reg = <0 0x11e01000 0 0x1000>, <0 0x10217500 0 0x80>;
+        interrupts = <0 117 4>;
+        clocks = <&i2c_w 1>, <&wifi_infra 114>;
+        clock-names = "main", "dma";
+        clock-div = <5>;
+        clock-frequency = <400000>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&i2c5_pins>;
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        pmic@34 {
+            compatible = "mediatek,mt6360";
+            reg = <0x34>;
+            interrupts-extended = <&wifi_pinctrl 10 2>;
+            interrupt-names = "IRQB";
+            interrupt-controller;
+            #interrupt-cells = <1>;
+
+            power_adc: adc {
+                compatible = "mediatek,mt6360-adc";
+                #io-channel-cells = <1>;
+            };
+
+            usb_charger: charger {
+                compatible = "mediatek,mt6360-chg";
+                richtek,keep-boot-config;
+                /* This Deepin Live build monitors external power as Mains. */
+                richtek,report-mains;
+            };
+        };
+    };
+};
+
+&{/} {
+    cell: battery {
+        compatible = "simple-battery";
+        charge-full-design-microamp-hours = <5000000>;
+        voltage-min-design-microvolt = <3400000>;
+        voltage-max-design-microvolt = <4350000>;
+        factory-internal-resistance-micro-ohms = <90000>;
+        /* Stock Camellia battery0 profile at 25 C. */
+        ocv-capacity-celsius = <25>;
+        ocv-capacity-table-0 = <4418000 100>, <4365000 95>,
+            <4310000 90>, <4249000 85>, <4188000 80>, <4130000 75>,
+            <4075000 70>, <4024000 65>, <3977000 60>, <3916000 55>,
+            <3874000 50>, <3847000 45>, <3824000 40>, <3806000 35>,
+            <3790000 30>, <3769000 25>, <3748000 20>, <3720000 15>,
+            <3695000 10>, <3661000 5>, <3481000 2>, <3072000 0>;
+    };
+
+    fuel-gauge {
+        compatible = "mediatek,mt6359-fuel-gauge";
+        mediatek,pmic = <&wifi_pmic>;
+        mediatek,sense-resistor-micro-ohms = <5000>;
+        io-channels = <&power_adc 4>;
+        io-channel-names = "voltage";
+        monitored-battery = <&cell>;
+        power-supplies = <&usb_charger>;
+    };
+};

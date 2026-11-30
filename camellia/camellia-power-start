@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+cd /run/camellia-power
+
+load_module() {
+    [ -d "/sys/module/$1" ] || insmod "./${2:-$1}.ko"
+}
+
+load_module mfd_core mfd-core
+load_module mt6360_core mt6360-core
+load_module mt6360_adc mt6360-adc
+load_module mt6360_charger
+load_module mt6359_fuel_gauge mt6359-fuel-gauge

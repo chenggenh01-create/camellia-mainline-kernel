@@ -9,6 +9,13 @@ FT8722 touchscreen and USB serial console. The onboard Wi-Fi scanned,
 associated, obtained a DHCP lease and reached an HTTPS endpoint. The test
 image enabled Wi-Fi after the desktop display manager started.
 
+The power update adds the MT6359 battery gauge and MT6360 USB charger.
+The tested image reported battery capacity, voltage and current in Deepin.
+Unplugging and reconnecting USB updated both the taskbar and Control Center.
+The driver preserves the bootloader's charging settings. Deepin 25
+uses the `Mains` power-supply type to monitor external power, so the Camellia
+overlay reports its USB input as `Mains` for that desktop version.
+
 ## Build the kernel and modules
 
 Build on a Linux filesystem that supports case-sensitive paths and symlinks.
@@ -27,9 +34,17 @@ make O="$build" ARCH=arm64 LLVM=1 M="$PWD/camellia-connectivity/conn" \
 
 The committed configuration removes the local path to the earlier built-in
 initramfs. The hardware-tested Android boot image loaded the Deepin initramfs
-separately. `camellia/camellia-deepin-wifi-test6.dts` is the textual form of
-the embedded device tree. Its `/chosen` initrd addresses describe that
-test image and must be set to match the initramfs used for a new boot image.
+separately. `camellia/camellia-deepin-power4.dts` is the textual form of
+the device tree in the latest tested image. Its `/chosen` initrd addresses
+must be set to match the initramfs used for a new boot image.
+
+To package power support in the Deepin initramfs, pass a directory containing
+`mfd-core.ko`, `mt6360-core.ko`, `mt6360-adc.ko`,
+`mt6360_charger.ko`, and `mt6359-fuel-gauge.ko` from the same kernel build
+as the fourth argument to `camellia/build_camellia_deepin_archive.sh`.
+The first three arguments are the workspace, output archive and Wi-Fi bundle.
+The workspace also needs the Alpine aarch64 minirootfs and matching
+touchscreen firmware named in the script.
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on

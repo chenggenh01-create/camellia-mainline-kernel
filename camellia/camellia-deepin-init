@@ -77,6 +77,16 @@ if [ -d /camellia/wifi ]; then
         printf '[Deepin] Could not stage the Camellia Wi-Fi service\n' >/dev/console
     fi
 fi
+if [ -d /camellia/power ]; then
+    if mkdir -p /newroot/etc/systemd/system/graphical.target.wants &&
+        cp -a /camellia/power /run/camellia-power &&
+        cp /camellia/camellia-power.service /newroot/etc/systemd/system/ &&
+        ln -sf ../camellia-power.service /newroot/etc/systemd/system/graphical.target.wants/camellia-power.service; then
+        printf '[Deepin] Camellia power service staged\n'
+    else
+        printf '[Deepin] Could not stage the Camellia power service\n' >/dev/console
+    fi
+fi
 /usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'
 
 printf '[Deepin] Starting systemd from the Live root\n'

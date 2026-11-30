@@ -1,0 +1,54 @@
+#!/bin/bash
+set -euo pipefail
+workspace=$(realpath "${1:-$(dirname "$0")}")
+output=$(realpath -m "$2")
+wifi_bundle=${3:-}
+power_bundle=${4:-}
+if [ -n "$wifi_bundle" ]; then
+    wifi_bundle=$(realpath "$wifi_bundle")
+fi
+if [ -n "$power_bundle" ]; then
+    power_bundle=$(realpath "$power_bundle")
+fi
+kernel=$(realpath "${CAMELLIA_KERNEL_SOURCE:-$(dirname "$(realpath "$0")")/..}")
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cd "$stage"
+mkdir -p root/camellia usr
+tar --numeric-owner -xzf "$workspace/alpine-minirootfs-3.23.8-aarch64.tar.gz" -C root
+install -m 0755 "$workspace/camellia-deepin-init" root/init
+install -D -m 0755 "$workspace/camellia-usb-console" root/usr/local/sbin/camellia-usb-console
+install -D -m 0644 "$workspace/focaltech_ts_fw_tianma.bin" root/lib/firmware/focaltech_ts_fw_tianma.bin
+install -m 0644 "$workspace/"{20-camellia-fbdev.conf,80-camellia-live.conf,camellia-usb-console.service} root/camellia/
+if [ -n "$wifi_bundle" ]; then
+    cp -a "$wifi_bundle" root/camellia/wifi
+    install -m 0755 "$workspace/camellia-wifi-start" root/camellia/wifi/start
+    install -m 0644 "$workspace/camellia-wifi.service" root/camellia/
+    if [ -d "$wifi_bundle/regdb" ]; then
+        install -D -m 0644 "$wifi_bundle/regdb/regulatory.db" root/lib/firmware/regulatory.db
+        install -D -m 0644 "$wifi_bundle/regdb/regulatory.db.p7s" root/lib/firmware/regulatory.db.p7s
+        rm -r root/camellia/wifi/regdb
+    fi
+fi
+if [ -n "$power_bundle" ]; then
+    install -d root/camellia/power
+    for module in mfd-core mt6360-core mt6360-adc mt6360_charger mt6359-fuel-gauge; do
+        install -m 0644 "$power_bundle/$module.ko" root/camellia/power/
+        cmp "$power_bundle/$module.ko" "root/camellia/power/$module.ko"
+        modinfo -F vermagic "root/camellia/power/$module.ko" >/dev/null
+    done
+    install -m 0755 "$workspace/camellia-power-start" root/camellia/power/start
+    install -m 0644 "$workspace/camellia-power.service" root/camellia/
+fi
+aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
+    -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \
+    "$workspace/camellia-direct-iso.c"
+aarch64-linux-gnu-gcc -Os -ffreestanding -fno-stack-protector -static -nostdlib -s \
+    -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-ovl-opaque \
+    "$workspace/camellia-ovl-opaque.c"
+sh -n root/init
+cc -O2 -o usr/gen_init_cpio "$kernel/usr/gen_init_cpio.c"
+bash "$kernel/usr/gen_initramfs.sh" -o "$stage/deepin.cpio" \
+    "$stage/root" "$workspace/camellia-alpine-devices.list"
+xz -T2 -6 --check=crc32 -c deepin.cpio > "$output"
+xz -t "$output"
