@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+cd /run/camellia-speaker
+for module in snd-soc-mt6359 fs1815 mt6833-mt6359; do
+    module_name=$(printf '%s' "$module" | tr '-' '_')
+    [ -d "/sys/module/$module_name" ] || insmod "./$module.ko"
+done

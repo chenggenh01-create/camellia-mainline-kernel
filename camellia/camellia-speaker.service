@@ -1,0 +1,11 @@
+[Unit]
+Description=Camellia internal speaker
+After=camellia-wifi.service
+
+[Service]
+Type=oneshot
+ExecStart=/run/camellia-speaker/start
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

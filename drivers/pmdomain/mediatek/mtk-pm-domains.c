@@ -25,6 +25,7 @@
 #include "mt8186-pm-domains.h"
 #include "mt8188-pm-domains.h"
 #include "mt8192-pm-domains.h"
+#include "mt6833-pm-domains.h"
 #include "mt8195-pm-domains.h"
 #include "mt8365-pm-domains.h"
 
@@ -886,6 +887,10 @@ static const struct of_device_id scpsys_of_match[] = {
 	{
 		.compatible = "mediatek,mt6795-power-controller",
 		.data = &mt6795_scpsys_data,
+	},
+	{
+		.compatible = "mediatek,mt6833-power-controller",
+		.data = &mt6833_scpsys_data,
 	},
 	{
 		.compatible = "mediatek,mt6893-power-controller",

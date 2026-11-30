@@ -2194,7 +2194,10 @@ static int mt8192_afe_pcm_dev_probe(struct platform_device *pdev)
 	}
 
 	/* reset controller to reset audio regs before regmap cache */
-	rstc = devm_reset_control_get_exclusive(dev, "audiosys");
+	if (of_device_is_compatible(dev->of_node, "mediatek,mt6833-audio"))
+		rstc = devm_reset_control_get_optional_exclusive(dev, "audiosys");
+	else
+		rstc = devm_reset_control_get_exclusive(dev, "audiosys");
 	if (IS_ERR(rstc))
 		return dev_err_probe(dev, PTR_ERR(rstc), "could not get audiosys reset\n");
 
@@ -2218,13 +2221,15 @@ static int mt8192_afe_pcm_dev_probe(struct platform_device *pdev)
 
 	/* enable clock for regcache get default value from hw */
 	afe_priv->pm_runtime_bypass_reg_ctl = true;
-	pm_runtime_get_sync(dev);
+	ret = pm_runtime_resume_and_get(dev);
+	if (ret < 0)
+		return dev_err_probe(dev, ret, "could not power the AFE\n");
 
 	ret = regmap_reinit_cache(afe->regmap, &mt8192_afe_regmap_config);
+	pm_runtime_put_sync(dev);
 	if (ret)
 		return dev_err_probe(dev, ret, "regmap_reinit_cache fail\n");
 
-	pm_runtime_put_sync(dev);
 	afe_priv->pm_runtime_bypass_reg_ctl = false;
 
 	regcache_cache_only(afe->regmap, true);
@@ -2285,7 +2290,9 @@ static int mt8192_afe_pcm_dev_probe(struct platform_device *pdev)
 	afe->irq_fs = mt8192_irq_fs;
 	afe->get_dai_fs = mt8192_get_dai_fs;
 	afe->get_memif_pbuf_size = mt8192_get_memif_pbuf_size;
-	afe->memif_32bit_supported = 1;
+	/* MT6833 uses MSB-aligned 24-bit samples for 32-bit streams. */
+	afe->memif_32bit_supported =
+		!of_device_is_compatible(dev->of_node, "mediatek,mt6833-audio");
 
 	afe->runtime_resume = mt8192_afe_runtime_resume;
 	afe->runtime_suspend = mt8192_afe_runtime_suspend;
@@ -2315,6 +2322,7 @@ static void mt8192_afe_pcm_dev_remove(struct platform_device *pdev)
 
 static const struct of_device_id mt8192_afe_pcm_dt_match[] = {
 	{ .compatible = "mediatek,mt8192-audio", },
+	{ .compatible = "mediatek,mt6833-audio", },
 	{},
 };
 MODULE_DEVICE_TABLE(of, mt8192_afe_pcm_dt_match);

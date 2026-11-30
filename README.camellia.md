@@ -16,6 +16,12 @@ The driver preserves the bootloader's charging settings. Deepin 25
 uses the `Mains` power-supply type to monitor external power, so the Camellia
 overlay reports its USB input as `Mains` for that desktop version.
 
+Deepin Live also supports the internal speaker on the tested FS1815 revision
+`0x0012` variant. Playback uses the MT6833 AFE and MT6359 line output. ALSA
+UCM exposes the internal speaker as a PipeWire output. The tested phone played
+a clear test tone, and the amplifier powered down when the playback stream
+closed.
+
 ## Build the kernel and modules
 
 Build on a Linux filesystem that supports case-sensitive paths and symlinks.
@@ -45,6 +51,21 @@ as the fourth argument to `camellia/build_camellia_deepin_archive.sh`.
 The first three arguments are the workspace, output archive and Wi-Fi bundle.
 The workspace also needs the Alpine aarch64 minirootfs and matching
 touchscreen firmware named in the script.
+
+For speaker support, pass the kernel build directory as the fifth argument
+to the archive script. It includes the three speaker modules and the ALSA
+UCM profile. Build the speaker DTB from the power4 device tree:
+
+```sh
+dtc -q -I dts -O dtb -o "$build/camellia-power4.dtb" camellia/camellia-deepin-power4.dts
+camellia/build_camellia_speaker_dtb.sh "$build/camellia-power4.dtb" "$build/camellia-speaker.dtb"
+```
+
+Set the speaker DTB's initrd addresses to match the new archive. Its boot
+arguments enable the Deepin Live user setup before LightDM autologin.
+The AFE adaptation draws on the A22x work linked below. The FS1815
+initialization follows the music preset from the
+[Xiaomi Camellia vendor kernel](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/4b6c276ac99cad51bf4d0bd6ea12a32847403b42/sound/soc/mediatek/fs1815n).
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on

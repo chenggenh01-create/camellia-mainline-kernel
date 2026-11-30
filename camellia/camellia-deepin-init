@@ -87,6 +87,18 @@ if [ -d /camellia/power ]; then
         printf '[Deepin] Could not stage the Camellia power service\n' >/dev/console
     fi
 fi
+if [ -d /camellia/speaker ]; then
+    ucm=/newroot/usr/share/alsa/ucm2/conf.d/mt6833_mt6359
+    if mkdir -p "$ucm" /newroot/etc/systemd/system/graphical.target.wants &&
+        cp -a /camellia/speaker /run/camellia-speaker &&
+        cp /camellia/ucm/*.conf "$ucm/" &&
+        cp /camellia/camellia-speaker.service /newroot/etc/systemd/system/ &&
+        ln -sf ../camellia-speaker.service /newroot/etc/systemd/system/graphical.target.wants/camellia-speaker.service; then
+        printf '[Deepin] Camellia speaker service staged\n'
+    else
+        printf '[Deepin] Could not stage the Camellia speaker service\n' >/dev/console
+    fi
+fi
 /usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'
 
 printf '[Deepin] Starting systemd from the Live root\n'

@@ -4,11 +4,15 @@ workspace=$(realpath "${1:-$(dirname "$0")}")
 output=$(realpath -m "$2")
 wifi_bundle=${3:-}
 power_bundle=${4:-}
+speaker_build=${5:-}
 if [ -n "$wifi_bundle" ]; then
     wifi_bundle=$(realpath "$wifi_bundle")
 fi
 if [ -n "$power_bundle" ]; then
     power_bundle=$(realpath "$power_bundle")
+fi
+if [ -n "$speaker_build" ]; then
+    speaker_build=$(realpath "$speaker_build")
 fi
 kernel=$(realpath "${CAMELLIA_KERNEL_SOURCE:-$(dirname "$(realpath "$0")")/..}")
 stage=$(mktemp -d)
@@ -39,6 +43,15 @@ if [ -n "$power_bundle" ]; then
     done
     install -m 0755 "$workspace/camellia-power-start" root/camellia/power/start
     install -m 0644 "$workspace/camellia-power.service" root/camellia/
+fi
+if [ -n "$speaker_build" ]; then
+    install -d root/camellia/speaker
+    install -m 0644 "$speaker_build/sound/soc/codecs/"{snd-soc-mt6359,fs1815}.ko \
+        "$speaker_build/sound/soc/mediatek/mt8192/mt6833-mt6359.ko" root/camellia/speaker/
+    install -m 0755 "$workspace/camellia-speaker-start" root/camellia/speaker/start
+    install -m 0644 "$workspace/camellia-speaker.service" root/camellia/
+    install -d root/camellia/ucm
+    install -m 0644 "$workspace/camellia-ucm/"*.conf root/camellia/ucm/
 fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \

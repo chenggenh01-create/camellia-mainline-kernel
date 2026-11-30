@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/mediatek,mt6833-clk.h>
+#include <dt-bindings/power/mediatek,mt6833-power.h>
+
+&conn_spm {
+	compatible = "mediatek,mt6833-power-controller";
+	power-domain@0 {
+		reg = <MT6833_POWER_DOMAIN_AUDIO>;
+		clocks = <&speaker_topckgen CLK_TOP_AUD_INTBUS_SEL>,
+			 <&wifi_infra CLK_IFRAO_AUDIO_26M_BCLK>,
+			 <&wifi_infra CLK_IFRAO_AUDIO>;
+		clock-names = "audio", "audio1", "audio2";
+		mediatek,infracfg = <&wifi_infra>;
+		#power-domain-cells = <0>;
+	};
+};
+
+&wifi_pinctrl {
+	aud_clk_off: aud-clk-off {
+		pins { pinmux = <0x9800 0x9900>; input-enable; bias-pull-down; };
+	};
+	aud_clk_on: aud-clk-on {
+		pins { pinmux = <0x9801 0x9901>; input-schmitt-enable; bias-disable; };
+	};
+	aud_data_off: aud-data-off {
+		pins { pinmux = <0x9a00 0x9b00>; input-enable; bias-pull-down; };
+	};
+	aud_data_on: aud-data-on {
+		pins { pinmux = <0x9a01 0x9b01>; input-schmitt-enable; bias-disable; };
+	};
+	aud_miso_off: aud-miso-off {
+		pins { pinmux = <0x9f00>; input-enable; bias-pull-down; };
+	};
+	aud_miso_on: aud-miso-on {
+		pins { pinmux = <0x9f01>; input-schmitt-enable; bias-disable; };
+	};
+};
+
+&speaker_bus {
+	speaker_amp: amplifier@34 {
+		compatible = "xiaomi,camellia-fs1815";
+		reg = <0x34>;
+		reset-gpios = <&wifi_pinctrl 139 1>;
+	};
+};
+
+&{/} {
+	audsys: syscon@11210000 {
+		compatible = "mediatek,mt6833-audsys", "syscon";
+		reg = <0 0x11210000 0 0x2000>;
+		#clock-cells = <1>;
+
+		afe: audio-controller {
+			compatible = "mediatek,mt6833-audio";
+			interrupts = <0 202 4>;
+			mediatek,apmixedsys = <&speaker_apmixed>;
+			mediatek,infracfg = <&wifi_infra>;
+			mediatek,topckgen = <&speaker_topckgen>;
+			power-domains = <&conn_spm MT6833_POWER_DOMAIN_AUDIO>;
+			clocks = <&audsys CLK_AUDSYS_AFE>,
+				 <&audsys CLK_AUDSYS_DAC>,
+				 <&audsys CLK_AUDSYS_DAC_PREDIS>,
+				 <&audsys CLK_AUDSYS_ADC>,
+				 <&audsys CLK_AUDSYS_ADDA6_ADC>,
+				 <&audsys CLK_AUDSYS_22M>,
+				 <&audsys CLK_AUDSYS_24M>,
+				 <&audsys CLK_AUDSYS_APLL_TUNER>,
+				 <&audsys CLK_AUDSYS_APLL2_TUNER>,
+				 <&audsys CLK_AUDSYS_TDM>,
+				 <&audsys CLK_AUDSYS_TML>,
+				 <&audsys CLK_AUDSYS_NLE>,
+				 <&audsys CLK_AUDSYS_DAC_HIRES>,
+				 <&audsys CLK_AUDSYS_ADC_HIRES>,
+				 <&audsys CLK_AUDSYS_ADC_HIRES_TML>,
+				 <&audsys CLK_AUDSYS_ADDA6_ADC_HIRES>,
+				 <&wifi_infra CLK_IFRAO_AUDIO>,
+				 <&wifi_infra CLK_IFRAO_AUDIO_26M_BCLK>,
+				 <&speaker_topckgen CLK_TOP_AUDIO_SEL>,
+				 <&speaker_topckgen CLK_TOP_AUD_INTBUS_SEL>,
+				 <&speaker_topckgen CLK_TOP_MAINPLL_D4_D4>,
+				 <&speaker_topckgen CLK_TOP_AUD_1_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL1>,
+				 <&speaker_topckgen CLK_TOP_AUD_2_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL2>,
+				 <&speaker_topckgen CLK_TOP_AUD_ENGEN1_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL1_D4>,
+				 <&speaker_topckgen CLK_TOP_AUD_ENGEN2_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL2_D4>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S0_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S1_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S2_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S3_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S4_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S5_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S6_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S7_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S8_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL_I2S9_MCK_SEL>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV0>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV1>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV2>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV3>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV4>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIVB>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV5>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV6>,
+				 <&speaker_topckgen CLK_TOP_APLL12_CK_DIV7>,
+				 <&speaker_topckgen CLK_TOP_AUDIO_H_SEL>,
+				 <&speaker_topckgen CLK_TOP_TCK_26M_MX9>;
+			clock-names = "aud_afe_clk", "aud_dac_clk", "aud_dac_predis_clk",
+				      "aud_adc_clk", "aud_adda6_adc_clk", "aud_apll22m_clk",
+				      "aud_apll24m_clk", "aud_apll1_tuner_clk", "aud_apll2_tuner_clk",
+				      "aud_tdm_clk", "aud_tml_clk", "aud_nle", "aud_dac_hires_clk",
+				      "aud_adc_hires_clk", "aud_adc_hires_tml", "aud_adda6_adc_hires_clk",
+				      "aud_infra_clk", "aud_infra_26m_clk", "top_mux_audio", "top_mux_audio_int",
+				      "top_mainpll_d4_d4", "top_mux_aud_1", "top_apll1_ck", "top_mux_aud_2",
+				      "top_apll2_ck", "top_mux_aud_eng1", "top_apll1_d4", "top_mux_aud_eng2",
+				      "top_apll2_d4", "top_i2s0_m_sel", "top_i2s1_m_sel", "top_i2s2_m_sel",
+				      "top_i2s3_m_sel", "top_i2s4_m_sel", "top_i2s5_m_sel", "top_i2s6_m_sel",
+				      "top_i2s7_m_sel", "top_i2s8_m_sel", "top_i2s9_m_sel", "top_apll12_div0",
+				      "top_apll12_div1", "top_apll12_div2", "top_apll12_div3", "top_apll12_div4",
+				      "top_apll12_divb", "top_apll12_div5", "top_apll12_div6", "top_apll12_div7",
+				      "top_mux_audio_h", "top_clk26m_clk";
+		};
+	};
+
+	sound {
+		compatible = "mediatek,mt6833-mt6359-sound";
+		model = "Camellia";
+		mediatek,platform = <&afe>;
+		aux-devs = <&speaker_amp>;
+		pinctrl-names = "aud_clk_mosi_off", "aud_clk_mosi_on",
+				"aud_dat_mosi_off", "aud_dat_mosi_on",
+				"aud_dat_miso_off", "aud_dat_miso_on";
+		pinctrl-0 = <&aud_clk_off>;
+		pinctrl-1 = <&aud_clk_on>;
+		pinctrl-2 = <&aud_data_off>;
+		pinctrl-3 = <&aud_data_on>;
+		pinctrl-4 = <&aud_miso_off>;
+		pinctrl-5 = <&aud_miso_on>;
+	};
+};

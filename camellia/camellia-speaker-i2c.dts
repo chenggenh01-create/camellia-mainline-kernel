@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&wifi_pinctrl {
+	i2c6_pins: i2c6-pins {
+		pins {
+			pinmux = <0x6d01 0x6e01>;
+		};
+	};
+};
+
+&{/soc} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	i2c_n: clock-controller@11f01000 {
+		compatible = "mediatek,mt6833-imp-iic-wrap-n", "syscon";
+		reg = <0 0x11f01000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	speaker_bus: i2c@11f00000 {
+		compatible = "mediatek,mt8192-i2c";
+		reg = <0 0x11f00000 0 0x1000>, <0 0x10217580 0 0x80>;
+		interrupts = <0 118 4>;
+		clocks = <&i2c_n 0>, <&wifi_infra 114>;
+		clock-names = "main", "dma";
+		clock-div = <5>;
+		clock-frequency = <100000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2c6_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+};
