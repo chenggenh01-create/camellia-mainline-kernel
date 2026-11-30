@@ -46,6 +46,7 @@ config HARDIRQS_SW_RESEND
 # Generic configurable interrupt chip implementation
 config GENERIC_IRQ_CHIP
        bool
+	default y
        select IRQ_DOMAIN
 
 # Generic irq_domain hw <--> linux irq number translation

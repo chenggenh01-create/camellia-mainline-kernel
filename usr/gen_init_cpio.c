@@ -10,6 +10,10 @@
 #include <unistd.h>
 #include <time.h>
 #include <fcntl.h>
+
+#ifndef O_LARGEFILE
+#define O_LARGEFILE 0
+#endif
 #include <errno.h>
 #include <ctype.h>
 #include <limits.h>
@@ -457,7 +461,11 @@ static int cpio_mkfile(const char *name, const char *location,
 			goto error;
 
 		if (size) {
+#ifdef __linux__
 			this_read = copy_file_range(file, NULL, outfd, NULL, size, 0);
+#else
+			this_read = -1;	/* no copy_file_range on this host */
+#endif
 			if (this_read > 0) {
 				if (this_read > size)
 					goto error;

@@ -33,7 +33,7 @@
 #include <linux/scs.h>
 #include <linux/mm.h>
 
-#include <asm/acpi.h>
+#include <asm/io.h>
 #include <asm/fixmap.h>
 #include <asm/cpu.h>
 #include <asm/cputype.h>
@@ -167,11 +167,43 @@ static void __init smp_build_mpidr_hash(void)
 		pr_warn("Large number of MPIDR hash buckets detected\n");
 }
 
+extern void arm64_diag_marker(u32 color, u32 row);
+extern void arm64_diag_phase(u32 phase);
+
+void __init arch_early_fdt_stage(unsigned int stage)
+{
+	static const u32 phase_for_stage[] = {
+		7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6,
+	};
+
+	if (stage >= ARRAY_SIZE(phase_for_stage))
+		return;
+	arm64_diag_phase(phase_for_stage[stage]);
+}
+#define arch_early_fdt_stage arch_early_fdt_stage
+
+static void __init setup_fb_marker(u32 color, u32 row)
+{
+	void __iomem *io;
+	unsigned int i;
+
+	io = early_ioremap(0x7ba10000ULL + (u64)row * 4352,
+			   1080 * sizeof(u32));
+	if (!io)
+		return;
+	for (i = 0; i < 1080; i++)
+		__raw_writel(color, io + i * sizeof(u32));
+	wmb();
+	early_iounmap(io, 1080 * sizeof(u32));
+}
+
 static void __init setup_machine_fdt(phys_addr_t dt_phys)
 {
 	int size = 0;
 	void *dt_virt = fixmap_remap_fdt(dt_phys, &size, PAGE_KERNEL);
 	const char *name;
+
+	arm64_diag_marker(0xfff05050, 640);
 
 	if (dt_virt)
 		memblock_reserve(dt_phys, size);
@@ -180,6 +212,7 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 	 * dt_virt is a fixmap address, hence __pa(dt_virt) can't be used.
 	 * Pass dt_phys directly.
 	 */
+	arm64_diag_marker(0xfff0f050, 672);
 	if (!early_init_dt_scan(dt_virt, dt_phys)) {
 		pr_crit("\n"
 			"Error: invalid device tree blob: PA=%pa, VA=%px, size=%d bytes\n"
@@ -198,13 +231,16 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 
 	/* Early fixups are done, map the FDT as read-only now */
 	fixmap_remap_fdt(dt_phys, &size, PAGE_KERNEL_RO);
+	arm64_diag_marker(0xffa0f050, 704);
 
 	name = of_flat_dt_get_machine_name();
+	arm64_diag_marker(0xfff050a0, 736);
 	if (!name)
 		return;
 
 	pr_info("Machine model: %s\n", name);
 	dump_stack_set_arch_desc("%s (DT)", name);
+	arm64_diag_marker(0xffa0f0f0, 768);
 }
 
 static void __init request_standard_resources(void)
@@ -280,6 +316,7 @@ u64 cpu_logical_map(unsigned int cpu)
 
 void __init __no_sanitize_address setup_arch(char **cmdline_p)
 {
+	arm64_diag_marker(0xffa0f050, 608);
 	setup_initial_init_mm(_text, _etext, _edata, _end);
 
 	*cmdline_p = boot_command_line;
@@ -290,6 +327,10 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	early_ioremap_init();
 
 	setup_machine_fdt(__fdt_pointer);
+	arm64_diag_marker(0xfff0f0a0, 800);
+	arm64_diag_phase(13);
+	arm64_diag_phase(14);
+	setup_fb_marker(0xffa0a050, 608);
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the
@@ -330,8 +371,10 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	}
 
 	arm64_memblock_init();
+	setup_fb_marker(0xffa050a0, 640);
 
 	paging_init();
+	setup_fb_marker(0xffa0a0a0, 672);
 
 	acpi_table_upgrade();
 
@@ -340,12 +383,15 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 
 	if (acpi_disabled)
 		unflatten_device_tree();
+	setup_fb_marker(0xffa0f0a0, 704);
 
 	bootmem_init();
+	setup_fb_marker(0xfff0a0a0, 736);
 
 	kasan_init();
 
 	request_standard_resources();
+	setup_fb_marker(0xffa0a0f0, 768);
 
 	early_ioremap_reset();
 

@@ -260,6 +260,9 @@ struct mtk_clk_desc {
 	unsigned int mfg_clk_idx;
 
 	bool need_runtime_pm;
+
+	/* Provider table size when clock IDs are sparse. */
+	size_t num_clk_ids;
 };
 
 int mtk_clk_pdev_probe(struct platform_device *pdev);

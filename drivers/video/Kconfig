@@ -55,6 +55,7 @@ config VGASTATE
 
 config VIDEOMODE_HELPERS
 	bool
+	default y
 
 config HDMI
 	bool

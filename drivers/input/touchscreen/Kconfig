@@ -12,6 +12,14 @@ menuconfig INPUT_TOUCHSCREEN
 
 if INPUT_TOUCHSCREEN
 
+config TOUCHSCREEN_FT8722
+	tristate "FocalTech FT8722 SPI touchscreen"
+	depends on SPI && GPIOLIB
+	select CRC_CCITT
+	select FW_LOADER
+	help
+	  Enable the FocalTech FT8722 SPI touchscreen with RAM firmware loading.
+
 config TOUCHSCREEN_88PM860X
 	tristate "Marvell 88PM860x touchscreen"
 	depends on MFD_88PM860X

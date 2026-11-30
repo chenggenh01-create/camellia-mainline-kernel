@@ -230,6 +230,7 @@ static const struct mtk_gate ifrao_clks[] = {
 static const struct mtk_clk_desc infra_desc = {
 	.clks = ifrao_clks,
 	.num_clks = ARRAY_SIZE(ifrao_clks),
+	.num_clk_ids = CLK_IFRAO_NR_CLK,
 };
 
 static const struct of_device_id of_match_clk_mt6833_infra[] = {

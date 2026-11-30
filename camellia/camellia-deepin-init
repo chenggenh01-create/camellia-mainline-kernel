@@ -1,0 +1,87 @@
+#!/bin/sh
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root TERM=linux
+
+fail() {
+    printf '[Deepin] %s\n' "$*" >/dev/console
+    /usr/local/sbin/camellia-usb-console &
+    exec /bin/sh -i </dev/console >/dev/console 2>&1
+}
+
+mount -t devtmpfs devtmpfs /dev || fail 'devtmpfs unavailable'
+mount -t proc proc /proc || fail 'proc unavailable'
+mount -t sysfs sysfs /sys || fail 'sysfs unavailable'
+mount --make-rprivate / || fail 'cannot isolate initramfs mounts'
+mkdir -p /run /newroot
+mount -t tmpfs -o mode=0755,size=1800m tmpfs /run || fail 'cannot mount /run'
+mkdir -p /run/live/medium /run/live/base /run/live/extra /run/live/upper /run/live/work
+
+userdata=
+for attempt in $(seq 1 25); do
+    for entry in /sys/class/block/*/uevent; do
+        grep -qx 'PARTNAME=userdata' "$entry" 2>/dev/null || continue
+        name=$(sed -n 's/^DEVNAME=//p' "$entry")
+        [ -b "/dev/$name" ] || continue
+        userdata="/dev/$name"
+        break 2
+    done
+    sleep 1
+done
+[ -n "$userdata" ] || fail 'userdata partition did not appear'
+printf '[Deepin] Mounting Live media from %s\n' "$userdata"
+start_reader() {
+    nbd=$1
+    shift
+    block="/sys/class/block/$nbd"
+    /usr/local/sbin/camellia-direct-iso "$userdata" "/dev/$nbd" "$@" >/dev/console 2>&1 &
+    reader=$!
+    for attempt in $(seq 1 50); do
+        if [ "$(cat "$block/size" 2>/dev/null)" -gt 0 ] 2>/dev/null; then
+            printf '1024\n' > "$block/queue/max_sectors_kb" ||
+                fail "cannot set the request limit for $nbd"
+            return
+        fi
+        kill -0 "$reader" 2>/dev/null || fail "$nbd reader could not start"
+        sleep 0.1
+    done
+    fail "$nbd reader did not start in time"
+}
+
+# Expose SquashFS extents directly, avoiding the ISO9660 file cache and loop devices.
+start_reader nbd0
+start_reader nbd1 'FILESYSTEM.SQUASHFS;1'
+start_reader nbd2 'FILESYSTEM_EXTRA.SQUASHFS;1'
+mount -t iso9660 -o ro /dev/nbd0 /run/live/medium || fail 'userdata does not contain a readable ISO'
+mount -t squashfs -o ro /dev/nbd1 /run/live/base ||
+    fail 'cannot mount the Deepin system image'
+mount -t squashfs -o ro /dev/nbd2 /run/live/extra ||
+    fail 'cannot mount the Deepin supplementary image'
+mount -t overlay -o lowerdir=/run/live/extra:/run/live/base,upperdir=/run/live/upper,workdir=/run/live/work \
+    overlay /newroot || fail 'cannot create the writable Live root'
+[ -x /newroot/usr/lib/systemd/systemd ] || fail 'Deepin systemd is missing'
+
+mkdir -p /newroot/etc/X11/xorg.conf.d /newroot/etc/lightdm/lightdm.conf.d \
+    /newroot/etc/systemd/system/multi-user.target.wants
+cp /camellia/20-camellia-fbdev.conf /newroot/etc/X11/xorg.conf.d/ || fail 'cannot configure Xorg'
+cp /camellia/80-camellia-live.conf /newroot/etc/lightdm/lightdm.conf.d/ || fail 'cannot configure LightDM'
+cp /camellia/camellia-usb-console.service /newroot/etc/systemd/system/ || fail 'cannot configure USB console'
+ln -sf ../camellia-usb-console.service /newroot/etc/systemd/system/multi-user.target.wants/camellia-usb-console.service
+if [ -d /camellia/wifi ]; then
+    if mkdir -p /newroot/usr/lib/firmware /newroot/etc/systemd/system/graphical.target.wants &&
+        cp -a /camellia/wifi /run/camellia-wifi &&
+        cp -a /camellia/wifi/firmware/. /newroot/usr/lib/firmware/ &&
+        cp /camellia/camellia-wifi.service /newroot/etc/systemd/system/ &&
+        ln -sf ../camellia-wifi.service /newroot/etc/systemd/system/graphical.target.wants/camellia-wifi.service; then
+        printf '[Deepin] Camellia Wi-Fi service staged\n'
+    else
+        printf '[Deepin] Could not stage the Camellia Wi-Fi service\n' >/dev/console
+    fi
+fi
+/usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'
+
+printf '[Deepin] Starting systemd from the Live root\n'
+mount --move /run /newroot/run || fail 'cannot transfer the live mounts'
+mount --move /proc /newroot/proc || fail 'cannot transfer proc'
+mount --move /sys /newroot/sys || fail 'cannot transfer sysfs'
+mount --move /dev /newroot/dev || fail 'cannot transfer devtmpfs'
+exec /bin/busybox switch_root /newroot /sbin/init

@@ -1,0 +1,11 @@
+#!/bin/sh
+
+while [ ! -c /dev/ttyGS0 ]; do
+    sleep 1
+done
+
+printf '[USB] CDC ACM console ready on ttyGS0\n' >/dev/console
+while :; do
+    /bin/busybox getty -L -n -l /bin/sh 115200 ttyGS0 vt100
+    sleep 1
+done

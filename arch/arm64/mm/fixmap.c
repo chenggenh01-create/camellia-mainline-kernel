@@ -134,12 +134,17 @@ void __set_fixmap(enum fixed_addresses idx,
 	}
 }
 
+extern void arm64_diag_marker(u32 color, u32 row);
+extern void arm64_diag_phase(u32 phase);
+
 void *__init fixmap_remap_fdt(phys_addr_t dt_phys, int *size, pgprot_t prot)
 {
 	const u64 dt_virt_base = __fix_to_virt(FIX_FDT);
 	phys_addr_t dt_phys_base;
 	int offset;
 	void *dt_virt;
+
+	arm64_diag_marker(0xfff08050, 1216);
 
 	/*
 	 * Check whether the physical FDT address is set and meets the minimum
@@ -151,6 +156,7 @@ void *__init fixmap_remap_fdt(phys_addr_t dt_phys, int *size, pgprot_t prot)
 	BUILD_BUG_ON(MIN_FDT_ALIGN < 8);
 	if (!dt_phys || dt_phys % MIN_FDT_ALIGN)
 		return NULL;
+	arm64_diag_marker(0xff50f080, 1248);
 
 	dt_phys_base = round_down(dt_phys, PAGE_SIZE);
 	offset = dt_phys % PAGE_SIZE;
@@ -158,18 +164,30 @@ void *__init fixmap_remap_fdt(phys_addr_t dt_phys, int *size, pgprot_t prot)
 
 	/* map the first chunk so we can read the size from the header */
 	create_mapping_noalloc(dt_phys_base, dt_virt_base, PAGE_SIZE, prot);
+	arm64_diag_marker(0xff80f050, 1280);
 
-	if (fdt_magic(dt_virt) != FDT_MAGIC)
+	if (fdt_magic(dt_virt) != FDT_MAGIC) {
+		arm64_diag_marker(0xfff05080, 1312);
 		return NULL;
+	}
 
+	arm64_diag_marker(0xff50a0f0, 1344);
 	*size = fdt_totalsize(dt_virt);
-	if (*size > MAX_FDT_SIZE)
+	if (*size > MAX_FDT_SIZE) {
+		arm64_diag_marker(0xffa0f080, 1376);
 		return NULL;
+	}
 
 	if (offset + *size > PAGE_SIZE) {
+		arm64_diag_marker(0xfff080a0, 1440);
 		create_mapping_noalloc(dt_phys_base, dt_virt_base,
 				       offset + *size, prot);
+		arm64_diag_marker(0xff80f0a0, 1472);
+	} else {
+		arm64_diag_marker(0xffa0f080, 1504);
 	}
+	arm64_diag_phase(12);
+	arm64_diag_marker(0xff80a0f0, 1408);
 
 	return dt_virt;
 }

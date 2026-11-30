@@ -83,6 +83,10 @@
 	 *  x21        primary_entry() .. start_kernel()        FDT pointer passed at boot in x0
 	 */
 SYM_CODE_START(primary_entry)
+	mov	w9, #0x00ff
+	movk	w9, #0x00ff, lsl #16
+	mov	x12, xzr
+	bl	linux_fb_marker
 	bl	record_mmu_state
 	bl	preserve_boot_args
 
@@ -127,8 +131,28 @@ SYM_CODE_START(primary_entry)
 	 * the TCR will have been set.
 	 */
 	bl	__cpu_setup			// initialise processor
+	mov	w9, #0xff00
+	movk	w9, #0xffff, lsl #16
+	mov	x12, #32
+	bl	linux_fb_marker
 	b	__primary_switch
 SYM_CODE_END(primary_entry)
+
+SYM_CODE_START_LOCAL(linux_fb_marker)
+	/* x9=color, x12=vertical line index; preserve boot-contract registers. */
+	mov	x10, #0x1000
+	movk	x10, #0x7ba1, lsl #16
+	mov	x11, #4352
+	mul	x11, x11, x12
+	add	x10, x10, x11
+	mov	x11, #1080
+0:
+	str	w9, [x10], #4
+	subs	x11, x11, #1
+	b.ne	0b
+	dsb	sy
+	ret
+SYM_CODE_END(linux_fb_marker)
 
 	__INIT
 SYM_CODE_START_LOCAL(record_mmu_state)
@@ -218,12 +242,48 @@ SYM_CODE_END(preserve_boot_args)
  *   x0 = __pa(KERNEL_START)
  */
 SYM_FUNC_START_LOCAL(__primary_switched)
+	/* x0 is __pa(KERNEL_START); retain it across C-side setup calls. */
+	mov	x22, x0
+	/* Probe the first instruction reached through the final kernel mapping. */
+	mov	w9, #0xa0a0
+	movk	w9, #0xffa0, lsl #16
+	mov	x12, #224
+	adr_l	x13, .Lprimary_switched_after_entry_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_after_entry_probe:
 	adr_l	x4, init_task
 	init_cpu_task x4, x5, x6
+
+	/* Probe after init_task, stack, SCS, and per-CPU setup. */
+	mov	w9, #0xa0a0
+	movk	w9, #0xffa0, lsl #16
+	mov	x12, #256
+	adr_l	x13, .Lprimary_switched_after_task_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_after_task_probe:
 
 	adr_l	x8, vectors			// load VBAR_EL1 with virtual
 	msr	vbar_el1, x8			// vector table address
 	isb
+
+	mov	w9, #0xa0a0
+	movk	w9, #0xff00, lsl #16
+	mov	x12, #288
+	adr_l	x13, .Lprimary_switched_after_vbar_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_after_vbar_probe:
 
 	stp	x29, x30, [sp, #-16]!
 	mov	x29, sp
@@ -234,6 +294,17 @@ SYM_FUNC_START_LOCAL(__primary_switched)
 	sub	x4, x4, x0			// the kernel virtual and
 	str_l	x4, kimage_voffset, x5		// physical mappings
 
+	mov	w9, #0xa0a0
+	movk	w9, #0xffa0, lsl #16
+	mov	x12, #320
+	adr_l	x13, .Lprimary_switched_after_data_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_after_data_probe:
+
 	mov	x0, x20
 	bl	set_cpu_boot_mode_flag
 
@@ -242,15 +313,142 @@ SYM_FUNC_START_LOCAL(__primary_switched)
 #endif
 	mov	x0, x20
 	bl	finalise_el2			// Prefer VHE if possible
+
+	mov	w9, #0xa0a0
+	movk	w9, #0xffa0, lsl #16
+	mov	x12, #352
+	adr_l	x13, .Lprimary_switched_after_el2_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_after_el2_probe:
+
 	ldp	x29, x30, [sp], #16
+	mov	w9, #0xa0a0
+	movk	w9, #0xffa0, lsl #16
+	mov	x12, #384
+	adr_l	x13, .Lprimary_switched_before_start_kernel
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lprimary_switched_before_start_kernel:
 	bl	start_kernel
 	ASM_BUG()
 SYM_FUNC_END(__primary_switched)
 
-/*
- * end early head section, begin head code that is also used for
- * hotplug and needs to have the same protections as the text region
- */
+	.section ".init.data","aw"
+	.align 3
+SYM_DATA_START(arm64_diag_phys_base)
+	.quad 0
+SYM_DATA_END(arm64_diag_phys_base)
+
+	.section ".init.text","ax"
+SYM_FUNC_START(start_kernel)
+	/* Preserve the physical kernel base for C-callable probes. */
+	adr_l	x8, arm64_diag_phys_base
+	str	x22, [x8]
+	mov	x0, #15
+	bl	arm64_diag_phase
+	/* Enter C through a direct identity-mapped probe. */
+	mov	w9, #0xa0a0
+	movk	w9, #0xa0f0, lsl #16
+	mov	x12, #416
+	adr_l	x13, .Lstart_kernel_after_probe
+	adr_l	x14, __primary_switched_diag_bridge
+	adr_l	x15, _text
+	sub	x14, x14, x15
+	add	x14, x14, x22
+	br	x14
+.Lstart_kernel_after_probe:
+	adr_l	x8, __start_kernel_c
+	br	x8
+SYM_FUNC_END(start_kernel)
+
+	/*
+	 * This bridge is entered through the TTBR0 identity map from the final
+	 * kernel mapping. It must remain self-contained while the MMU is off:
+	 * no stack, symbol loads, calls, or high virtual addresses are allowed.
+	 * x9=color, x12=framebuffer row, x13=high-VA continuation.
+	 */
+	.section ".idmap.text","a"
+SYM_FUNC_START_LOCAL(__primary_switched_diag_bridge)
+	mrs	x14, sctlr_el1
+	mov_q	x15, INIT_SCTLR_EL1_MMU_OFF
+	pre_disable_mmu_workaround
+	msr	sctlr_el1, x15
+	isb
+
+	mov	x10, #0x1000
+	movk	x10, #0x7ba1, lsl #16
+	mov	x11, #4352
+	mul	x11, x11, x12
+	add	x10, x10, x11
+	mov	x11, #1080
+0:
+	str	w9, [x10], #4
+	subs	x11, x11, #1
+	b.ne	0b
+	dsb	sy
+
+	msr	sctlr_el1, x14
+	isb
+	br	x13
+SYM_FUNC_END(__primary_switched_diag_bridge)
+
+	.section ".init.text","ax"
+	/* C-callable post-MMU marker; x0=color, x1=framebuffer row. */
+SYM_FUNC_START(arm64_diag_marker)
+	adr_l	x2, __primary_switched_diag_bridge
+	adr_l	x3, _text
+	sub	x2, x2, x3
+	adr_l	x3, arm64_diag_phys_base
+	ldr	x3, [x3]
+	add	x2, x2, x3
+	mov	x13, x30
+	mov	w9, w0
+	mov	x12, x1
+	br	x2
+SYM_FUNC_END(arm64_diag_marker)
+
+	.section ".init.text","ax"
+SYM_FUNC_START(arm64_diag_phase)
+	adr_l	x8, .Ldiag_phase_colors
+	ldr	w9, [x8, x0, lsl #2]
+	add	x12, x0, #2000
+	adr_l	x2, __primary_switched_diag_bridge
+	adr_l	x3, _text
+	sub	x2, x2, x3
+	adr_l	x3, arm64_diag_phys_base
+	ldr	x3, [x3]
+	add	x2, x2, x3
+	mov	x13, x30
+	br	x2
+SYM_FUNC_END(arm64_diag_phase)
+
+	.section ".init.rodata","a"
+	.align 2
+.Ldiag_phase_colors:
+	.long 0xffff0000
+	.long 0xff00ff00
+	.long 0xff0000ff
+	.long 0xffffff00
+	.long 0xffff00ff
+	.long 0xff00ffff
+	.long 0xffff8000
+	.long 0xff8000ff
+	.long 0xff0080ff
+	.long 0xffff0080
+	.long 0xff80ff00
+	.long 0xff00ff80
+	.long 0xffff8080
+	.long 0xff80ffff
+	.long 0xffffff80
+	.long 0xffffffff
+
 	.section ".idmap.text","a"
 
 /*
@@ -467,7 +665,27 @@ SYM_FUNC_START(__enable_mmu)
 	msr	ttbr0_el1, x2			// load TTBR0
 	load_ttbr1 x1, x1, x3
 
+	mov	x13, x30
+	mov	w9, #0xff00
+	movk	w9, #0xff00, lsl #16
+	mov	x12, #96
+	bl	linux_fb_marker
+	mov	x30, x13
+
 	set_sctlr_el1	x0
+
+	mov	x5, x0
+	mov	x13, x30
+	mov_q	x4, INIT_SCTLR_EL1_MMU_OFF
+	pre_disable_mmu_workaround
+	msr	sctlr_el1, x4
+	isb
+	mov	w9, #0x00ff
+	movk	w9, #0xffff, lsl #16
+	mov	x12, #128
+	bl	linux_fb_marker
+	mov	x30, x13
+	set_sctlr_el1	x5
 
 	ret
 SYM_FUNC_END(__enable_mmu)
@@ -506,9 +724,26 @@ SYM_FUNC_START_LOCAL(__no_granule_support)
 SYM_FUNC_END(__no_granule_support)
 
 SYM_FUNC_START_LOCAL(__primary_switch)
+	mov	w9, #0x00ff
+	movk	w9, #0xff00, lsl #16
+	mov	x12, #64
+	bl	linux_fb_marker
 	adrp	x1, reserved_pg_dir
 	adrp	x2, __pi_init_idmap_pg_dir
 	bl	__enable_mmu
+
+	mrs	x5, sctlr_el1
+	mov	x13, x30
+	mov_q	x4, INIT_SCTLR_EL1_MMU_OFF
+	pre_disable_mmu_workaround
+	msr	sctlr_el1, x4
+	isb
+	mov	w9, #0xffff
+	movk	w9, #0xff00, lsl #16
+	mov	x12, #160
+	bl	linux_fb_marker
+	mov	x30, x13
+	set_sctlr_el1	x5
 
 	adrp	x1, early_init_stack
 	mov	sp, x1
@@ -516,6 +751,19 @@ SYM_FUNC_START_LOCAL(__primary_switch)
 	mov	x0, x20				// pass the full boot status
 	mov	x1, x21				// pass the FDT
 	bl	__pi_early_map_kernel		// Map and relocate the kernel
+
+	mrs	x5, sctlr_el1
+	mov	x13, x30
+	mov_q	x4, INIT_SCTLR_EL1_MMU_OFF
+	pre_disable_mmu_workaround
+	msr	sctlr_el1, x4
+	isb
+	mov	w9, #0xffff
+	movk	w9, #0xffff, lsl #16
+	mov	x12, #192
+	bl	linux_fb_marker
+	mov	x30, x13
+	set_sctlr_el1	x5
 
 	ldr	x8, =__primary_switched
 	adrp	x0, KERNEL_START		// __pa(KERNEL_START)

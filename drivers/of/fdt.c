@@ -1164,23 +1164,33 @@ static void * __init early_init_dt_alloc_memory_arch(u64 size, u64 align)
 	return memblock_alloc_or_panic(size, align);
 }
 
+void __weak arch_early_fdt_stage(unsigned int stage) { }
+
 bool __init early_init_dt_verify(void *dt_virt, phys_addr_t dt_phys)
 {
+	arch_early_fdt_stage(5);
 	if (!dt_virt)
 		return false;
 
+	arch_early_fdt_stage(6);
 	/* check device tree validity */
+	arch_early_fdt_stage(7);
 	if (fdt_check_header(dt_virt))
 		return false;
 
+	arch_early_fdt_stage(8);
 	/* Setup flat device-tree pointer */
 	initial_boot_params = dt_virt;
 	initial_boot_params_pa = dt_phys;
+	arch_early_fdt_stage(9);
 	of_fdt_crc32 = crc32_be(~0, initial_boot_params,
 				fdt_totalsize(initial_boot_params));
+	arch_early_fdt_stage(10);
 
 	/* Initialize {size,address}-cells info */
+	arch_early_fdt_stage(11);
 	early_init_dt_scan_root();
+	arch_early_fdt_stage(0);
 
 	return true;
 }
@@ -1194,15 +1204,19 @@ void __init early_init_dt_scan_nodes(void)
 	rc = early_init_dt_scan_chosen(boot_command_line);
 	if (rc)
 		pr_warn("No chosen node found, continuing without\n");
+	arch_early_fdt_stage(1);
 
 	/* Setup memory, calling early_init_dt_add_memory_arch */
 	early_init_dt_scan_memory();
+	arch_early_fdt_stage(2);
 
 	/* Handle linux,usable-memory-range property */
 	early_init_dt_check_for_usable_mem_range();
+	arch_early_fdt_stage(3);
 
 	/* Handle kexec handover */
 	early_init_dt_check_kho();
+	arch_early_fdt_stage(4);
 }
 
 bool __init early_init_dt_scan(void *dt_virt, phys_addr_t dt_phys)

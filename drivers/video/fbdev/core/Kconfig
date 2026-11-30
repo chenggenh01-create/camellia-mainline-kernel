@@ -127,6 +127,7 @@ config FB_SYSMEM_FOPS
 
 config FB_DEFERRED_IO
 	bool
+	default y
 	depends on FB_CORE
 
 config FB_DMAMEM_HELPERS

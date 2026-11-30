@@ -235,6 +235,18 @@ static void *read_file(const char *filename)
 	buf[st.st_size] = '\0';
 	close(fd);
 
+	/* Windows-hosted compilers emit CRLF depfiles; strip CR in place so
+	 * the "\r" is not parsed as part of a path token. */
+	{
+		char *s = buf, *d = buf;
+		while (*s) {
+			if (*s != '\r')
+				*d++ = *s;
+			s++;
+		}
+		*d = '\0';
+	}
+
 	return buf;
 }
 
@@ -322,7 +334,10 @@ static void parse_dep_file(char *p, const char *target)
 
 		/* find the end of the token */
 		q = p;
-		while (*q != ' ' && *q != '\t' && *q != '\n' && *q != '#' && *q != ':') {
+		/* A "X:/" or "X:\\" drive prefix is part of the token (Windows
+		 * path), not a statement separator. */
+		while (*q != ' ' && *q != '\t' && *q != '\n' && *q != '#' &&
+		       (*q != ':' || (q == p + 1 && (q[1] == '/' || q[1] == '\\')))) {
 			if (*q == '\\') {
 				/*
 				 * backslash/newline combinations work like as

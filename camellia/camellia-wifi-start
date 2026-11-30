@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+cd /run/camellia-wifi
+
+load_module() {
+    [ -d "/sys/module/$1" ] || insmod "./${2:-$1}.ko"
+}
+
+load_module mtk_pmic_wrap mtk-pmic-wrap
+[ -L /sys/bus/platform/devices/10026000.pwrap/driver ] ||
+    { echo "Camellia PMIC wrapper did not bind" >&2; exit 1; }
+load_module mfd_core mfd-core
+load_module mt6397
+load_module mt6359_regulator mt6359-regulator
+[ -L /sys/bus/platform/devices/mt6359-regulator/driver ] ||
+    { echo "Camellia MT6359 regulator driver did not bind" >&2; exit 1; }
+
+load_module btif
+load_module wmt_drv
+if [ ! -c /dev/stpwmt ]; then
+    python3 -u ./wmtload.py hwinit
+    [ -L /sys/bus/platform/devices/18002000.consys/driver ] ||
+        { echo "Camellia CONSYS did not bind" >&2; exit 1; }
+    python3 -u ./wmtload.py soc set adie init
+fi
+WMT_PATCH_SET=1_1 python3 ./wmtlaunch.py serve &
+launcher=$!
+trap 'kill "$launcher" 2>/dev/null || true' EXIT
+sleep 1
+kill -0 "$launcher"
+load_module wmt_chrdev_wifi
+load_module wlan_6833_axi
+printf '1\n' > /dev/wmtWifi
+for attempt in $(seq 1 30); do
+    [ -d /sys/class/net/wlan0 ] && break
+    sleep 1
+done
+[ -d /sys/class/net/wlan0 ] || { echo "Camellia wlan0 did not appear" >&2; exit 1; }
+wait "$launcher"

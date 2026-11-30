@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/mediatek,mt6833-pinfunc.h>
+
+&pio {
+	touch_spi_pins: touch-spi-pins {
+		pins-miso {
+			pinmux = <PINMUX_GPIO12__FUNC_GPIO12>;
+			input-enable;
+		};
+	};
+};
+
+&{/} {
+	spi {
+		compatible = "spi-gpio";
+		sck-gpios = <&pio 97 GPIO_ACTIVE_HIGH>;
+		mosi-gpios = <&pio 13 GPIO_ACTIVE_HIGH>;
+		miso-gpios = <&pio 12 GPIO_ACTIVE_HIGH>;
+		cs-gpios = <&pio 98 GPIO_ACTIVE_LOW>;
+		num-chipselects = <1>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch_spi_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		touchscreen@0 {
+			compatible = "focaltech,ft8722";
+			reg = <0>;
+			spi-max-frequency = <6000000>;
+			reset-gpios = <&pio 15 GPIO_ACTIVE_LOW>;
+			irq-gpios = <&pio 14 GPIO_ACTIVE_LOW>;
+			firmware-name = "focaltech_ts_fw_tianma.bin";
+			touchscreen-size-x = <1080>;
+			touchscreen-size-y = <2400>;
+		};
+	};
+};

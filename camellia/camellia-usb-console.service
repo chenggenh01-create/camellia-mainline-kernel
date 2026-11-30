@@ -1,0 +1,17 @@
+[Unit]
+Description=Camellia USB Serial Console
+After=systemd-user-sessions.service
+ConditionPathExists=/dev/ttyGS0
+
+[Service]
+ExecStart=/bin/sh -i
+Restart=always
+RestartSec=1
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyGS0
+Environment=TERM=vt100
+
+[Install]
+WantedBy=multi-user.target

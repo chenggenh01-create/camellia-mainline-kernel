@@ -1,0 +1,95 @@
+/dts-v1/;
+/plugin/;
+
+&{/reserved-memory} {
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    consys_mem: consys@be000000 {
+        reg = <0 0xbe000000 0 0x500000>;
+        no-map;
+    };
+
+    wifi_mem: wifi@bf000000 {
+        compatible = "shared-dma-pool";
+        reg = <0 0xbf000000 0 0x600000>;
+        /* The vendor AXI driver reads this size separately from reg. */
+        size = <0 0x600000>;
+        no-map;
+    };
+};
+
+&{/soc/pwrap@10026000} {
+    clocks = <&wifi_infra 2>, <&wifi_infra 1>;
+};
+
+&wifi_pmic {
+    interrupts-extended = <&wifi_pinctrl 118 4>;
+};
+
+&{/soc} {
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    syscon@10006000 {
+        compatible = "mediatek,mt8192-scpsys", "syscon", "simple-mfd";
+        reg = <0 0x10006000 0 0x1000>;
+
+        conn_spm: power-controller {
+            compatible = "mediatek,mt8192-power-controller";
+            #address-cells = <1>;
+            #size-cells = <0>;
+            #power-domain-cells = <1>;
+
+            power-domain@1 {
+                reg = <1>;
+                mediatek,infracfg = <&wifi_infra>;
+                #power-domain-cells = <0>;
+            };
+        };
+    };
+
+    btif@1100c000 {
+        compatible = "mediatek,btif";
+        reg = <0 0x1100c000 0 0x1000>,
+              <0 0x10217d80 0 0x80>,
+              <0 0x10217e00 0 0x80>;
+        interrupts = <0 158 4>, <0 152 4>, <0 153 4>;
+        clocks = <&wifi_infra 26>, <&wifi_infra 114>;
+        clock-names = "btifc", "apdmac";
+    };
+
+    consys@18002000 {
+        compatible = "mediatek,mt6833-consys";
+        reg = <0 0x18002000 0 0x1000>,
+              <0 0x10007000 0 0x100>,
+              <0 0x10001000 0 0x1000>,
+              <0 0x10006000 0 0x1000>,
+              <0 0x18007000 0 0x1000>,
+              <0 0x180b1000 0 0x1000>,
+              <0 0x180a3000 0 0x1000>,
+              <0 0x180a5000 0 0x800>,
+              <0 0x180c1000 0 0x1000>,
+              <0 0x18004000 0 0x1000>,
+              <0 0x1024c000 0 0x40>,
+              <0 0x10003000 0 0x1000>;
+        interrupts = <0 378 4>, <0 79 4>, <0 379 4>;
+        clocks = <&wifi_infra 101>;
+        clock-names = "ccif";
+        power-domains = <&conn_spm 1>;
+        memory-region = <&consys_mem>;
+        pmic = <&wifi_pmic>;
+        vcn18-supply = <&wifi_vcn18>;
+        vcn13-supply = <&wifi_vcn13>;
+        vcn33_1_bt-supply = <&wifi_vcn33_1_bt>;
+        vcn33_1_wifi-supply = <&wifi_vcn33_1_wifi>;
+        vcn33_2_wifi-supply = <&wifi_vcn33_2_wifi>;
+    };
+
+    wifi@18000000 {
+        compatible = "mediatek,wifi";
+        reg = <0 0x18000000 0 0x100000>;
+        interrupts = <0 377 4>;
+        memory-region = <&wifi_mem>;
+    };
+};

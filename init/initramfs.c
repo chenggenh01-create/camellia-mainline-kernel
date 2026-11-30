@@ -20,6 +20,7 @@
 #include <linux/umh.h>
 #include <linux/security.h>
 #include <linux/overflow.h>
+#include <linux/of.h>
 
 #include "do_mounts.h"
 #include "initramfs_internal.h"
@@ -715,16 +716,25 @@ static void __init populate_initrd_image(char *err)
 }
 #endif /* CONFIG_BLK_DEV_RAM */
 
-static void __init do_populate_rootfs(void *unused, async_cookie_t cookie)
+static void __init populate_initramfs(bool diagnose)
 {
+	char *err;
+
 	/* Load the built in initramfs */
-	char *err = unpack_to_rootfs(__initramfs_start, __initramfs_size);
-	if (err)
+	if (diagnose)
+		camellia_boot_status("v60 unpacking built-in initramfs");
+	err = unpack_to_rootfs(__initramfs_start, __initramfs_size);
+	if (err) {
+		if (diagnose)
+			camellia_boot_status(err);
 		panic_show_mem("%s", err); /* Failed to decompress INTERNAL initramfs */
+	}
 
 	if (!initrd_start || IS_ENABLED(CONFIG_INITRAMFS_FORCE))
 		goto done;
 
+	if (diagnose)
+		camellia_boot_status("v60 unpacking external ramdisk");
 	if (IS_ENABLED(CONFIG_BLK_DEV_RAM))
 		printk(KERN_INFO "Trying to unpack rootfs image as initramfs...\n");
 	else
@@ -740,6 +750,8 @@ static void __init do_populate_rootfs(void *unused, async_cookie_t cookie)
 	}
 
 done:
+	if (diagnose)
+		camellia_boot_status("v60 finishing initramfs security and cleanup");
 	security_initramfs_populated();
 
 	/*
@@ -757,14 +769,25 @@ done:
 	initrd_start = 0;
 	initrd_end = 0;
 
+	if (diagnose)
+		camellia_boot_status("v60 flushing initramfs file releases");
 	init_flush_fput();
+}
+
+static void __init do_populate_rootfs(void *unused, async_cookie_t cookie)
+{
+	populate_initramfs(false);
 }
 
 static ASYNC_DOMAIN_EXCLUSIVE(initramfs_domain);
 static async_cookie_t initramfs_cookie;
+static bool initramfs_unpacked_inline;
 
 void wait_for_initramfs(void)
 {
+	if (READ_ONCE(initramfs_unpacked_inline))
+		return;
+
 	if (!initramfs_cookie) {
 		/*
 		 * Something before rootfs_initcall wants to access
@@ -781,6 +804,14 @@ EXPORT_SYMBOL_GPL(wait_for_initramfs);
 
 static int __init populate_rootfs(void)
 {
+	if (!initramfs_async && of_machine_is_compatible("xiaomi,camellia")) {
+		populate_initramfs(true);
+		WRITE_ONCE(initramfs_unpacked_inline, true);
+		camellia_boot_status("v60 enabling usermode helpers");
+		usermodehelper_enable();
+		return 0;
+	}
+
 	initramfs_cookie = async_schedule_domain(do_populate_rootfs, NULL,
 						 &initramfs_domain);
 	usermodehelper_enable();

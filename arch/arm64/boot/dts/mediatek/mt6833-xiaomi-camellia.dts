@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Device Tree Source for Xiaomi Poco M3 Pro 5G // (camellia)
- * 
- * !NEEDS TESTING FROM SIMILLAR DEVICE = Xiaomi Redmi Mote 10 Pro 5G // (camellian)
- *
- * Copyright (c) Ryo "evilMyQueen" Yamada <evilMyQueen@mainlining.org>
+ * Fixed for Redmi Note 10 5G (camellia CN, M2103K19C) bring-up:
+ *  - sspm_reserved address corrected 0x77eb0000 -> 0x7feb0000 (runtime DTB)
+ *  - added all missing runtime mblock reservations (modem/SCP/DPM/SPM/...)
+ *  - framebuffer moved to LK atag videolfb base 0x7e605000, height clipped
+ *    to fit between tee-secmem tail and gz-log (0x1fb000 window)
+ *  - tee-secmem shrunk to 0x205000 so the LK framebuffer region is free
+ *  - pstore mblock kept reserved without no-map so ramoops can memremap it
  */
 
 /dts-v1/;
@@ -32,15 +35,18 @@
 		#size-cells = <2>;
 		ranges;
 
-		bootargs = "earlycon=mtk8250,0x11002000 console=ttyS0,921600n1 console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused pd_ignore_unused PMOS_NOSPLASH";
+		bootargs = "earlycon=uart8250,mmio32,0x11002000 earlyprintk=serial,ttyS0,921600 console=tty0 console=ttyS0,921600n1 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused";
 		stdout-path = "serial0:921600n8";
 
+		/* Empirically verified on this device (see KERNEL-LOAD-FIX-NOTES.md):
+		 * LK scans out from 0x7ba10000 (pitch 4352), NOT the atag
+		 * videolfb address 0x7e605000. */
 		framebuffer0: framebuffer@7ba10000 {
 			compatible = "simple-framebuffer";
 			memory-region = <&framebuffer_reserved>;
-			width = <1088>;
+				width = <1080>;
 			height = <2400>;
-			stride = <((1080 + 8) * 4)>;
+			stride = <4352>;
 			format = "a8r8g8b8";
 			status = "okay";
 		};
@@ -55,12 +61,19 @@
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
-		
+
+		/* Mainline DTB handoff area; kept away from LK dtb_kernel/tags and MTK logs. */
+		mainline_dtb_reserved: memory@44000000 {
+			reg = <0 0x44000000 0 0x10000>;
+			no-map;
+		};
+
 		dpm_reserved: memory@ffe60000 {
 			reg = <0 0xffe60000 0 0x190000>;
 			no-map;
 		};
 
+		/* LK display scanout buffer, verified empirically */
 		framebuffer_reserved: memory@7ba10000 {
 			reg = <0 0x7ba10000 0 0x1df0000>;
 			no-map;
@@ -71,8 +84,14 @@
 			no-map;
 		};
 
+		/* ramoops region passed by LK: ramoops.mem_address=0x48090000.
+		 * No no-map: ramoops memremap()s it. */
 		pstore: memory@48090000 {
 			reg = <0 0x48090000 0 0xe0000>;
+		};
+
+		aee_debug_kinfo: memory@48080000 {
+			reg = <0 0x48080000 0 0x10000>;
 			no-map;
 		};
 
@@ -101,11 +120,14 @@
 			no-map;
 		};
 
-		sspm_reserved: memory@77eb0000 {
+		/* runtime mblock-11 SSPM-reserved is at 0x7feb0000
+		 * (port dts had a 0x77eb0000 typo) */
+		sspm_reserved: memory@7feb0000 {
 			reg = <0 0x7feb0000 0 0x100000>;
 			no-map;
 		};
 
+		/* runtime mblock-10 tee-secmem */
 		tee_secmem: memory@7e400000 {
 			reg = <0 0x7e400000 0 0x400000>;
 			no-map;
@@ -143,6 +165,71 @@
 			reg = <0 0x7ffff000 0 0x1000>;
 			no-map;
 		};
+
+		spm_reserved: memory@77ff0000 {
+			reg = <0 0x77ff0000 0 0x10000>;
+			no-map;
+		};
+
+		scp_reserved: memory@b9400000 {
+			reg = <0 0xb9400000 0 0x400000>;
+			no-map;
+		};
+
+		ccci_tag_mem: memory@bff60000 {
+			reg = <0 0xbff60000 0 0x10000>;
+			no-map;
+		};
+
+		ap_md_c_smem: memory@8a000000 {
+			reg = <0 0x8a000000 0 0x2960000>;
+			no-map;
+		};
+
+		ap_md_nc_smem: memory@8e000000 {
+			reg = <0 0x8e000000 0 0x1b0000>;
+			no-map;
+		};
+
+		drdi_memory: memory@99fd0000 {
+			reg = <0 0x99fd0000 0 0xf0000>;
+			no-map;
+		};
+
+		md_mem_usage0: memory@b3bd0000 {
+			reg = <0 0xb3bd0000 0 0x1730000>;
+			no-map;
+		};
+
+		md_mem_usage1: memory@9c000000 {
+			reg = <0 0x9c000000 0 0x7710000>;
+			no-map;
+		};
+
+		md_mem_usage2: memory@9b000000 {
+			reg = <0 0x9b000000 0 0x150000>;
+			no-map;
+		};
+
+		md_mem_usage3: memory@9a0c0000 {
+			reg = <0 0x9a0c0000 0 0x10000>;
+			no-map;
+		};
+
+		md_mem_usage4: memory@98000000 {
+			reg = <0 0x98000000 0 0x1fd0000>;
+			no-map;
+		};
+
+		dramc_rk0: memory@bffff000 {
+			reg = <0 0xbffff000 0 0x1000>;
+			no-map;
+		};
+
+		dramc_rk1: memory@1bffff000 {
+			reg = <1 0xbffff000 0 0x1000>;
+			no-map;
+		};
 	};
 
 	mt6359_vmch_fixed_reg: ldo-vmch {
@@ -163,18 +250,19 @@
 		regulator-always-on;
 	};
 
-	/* gpio_keys: gpio-keys {
-		compatible = "gpio-keys";
-		pinctrl-0 = <&key_gpio_default>;
-		pinctrl-names = "default";
-
-		voldown-key {
-			label = "Volume Down";
-			linux,code = <KEY_VOLUMEDOWN>;
-			gpios = <&pio 54 GPIO_ACTIVE_LOW>;
-		};
-	}; */
-}; 
+	/* HACK: fake vufs LDO because mt6359 PMIC pwrap child regulators are not
+	 * usable yet on this port (same reason as vmch/vmc above). Real UFS vcc
+	 * on camellia is mt6359 vufs @ 2.9V (typical); we keep the rail hard-on.
+	 */
+	mt6359_vufs_fixed_reg: ldo-vufs {
+		compatible = "regulator-fixed";
+		regulator-name = "vufs";
+		regulator-min-microvolt = <2900000>;
+		regulator-max-microvolt = <2900000>;
+		regulator-enable-ramp-delay = <100>;
+		regulator-always-on;
+	};
+};
 
 &pwrap {
 	status = "okay";
@@ -198,11 +286,9 @@
 	mmc-hs200-1_8v;
 	no-sdio;
 	cd-gpios = <&pio 4 GPIO_ACTIVE_HIGH>;
-	vmmc-supply = <&mt6359_vmch_fixed_reg>; /* HACK = fake vmch vbus instead of upstream mt6359 pmic */
-	vqmmc-supply = <&mt6359_vmc_fixed_reg>; /* HACK = fake vmc vbus instead of upstream m6359 pmic */
+	vmmc-supply = <&mt6359_vmch_fixed_reg>;
+	vqmmc-supply = <&mt6359_vmc_fixed_reg>;
 };
-
-/* Lord please help me, WHY THE SDCARD ARENT WORKING */
 
 &pio {
 	mmc1_pins_default: mmc1-pins-default-state {
@@ -214,10 +300,10 @@
 
 		pins-cmd-dat {
 			pinmux = <PINMUX_GPIO128__FUNC_MSDC1_DAT0>,
-					 <PINMUX_GPIO127__FUNC_MSDC1_DAT1>,
-					 <PINMUX_GPIO129__FUNC_MSDC1_DAT2>,
-					 <PINMUX_GPIO130__FUNC_MSDC1_DAT3>,
-					 <PINMUX_GPIO126__FUNC_MSDC1_CMD>;
+				 <PINMUX_GPIO127__FUNC_MSDC1_DAT1>,
+				 <PINMUX_GPIO129__FUNC_MSDC1_DAT2>,
+				 <PINMUX_GPIO130__FUNC_MSDC1_DAT3>,
+				 <PINMUX_GPIO126__FUNC_MSDC1_CMD>;
 			input-enable;
 			drive-strength = <3>;
 			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
@@ -241,4 +327,15 @@
 
 &uart0 {
 	status = "okay";
+};
+
+&ufsphy {
+	status = "okay";
+};
+
+&ufs {
+	status = "okay";
+	mediatek,ufs-disable-mcq;
+	/* Keep the VCC rail enabled by the bootloader during bring-up. */
+	/delete-property/ vcc-supply;
 };

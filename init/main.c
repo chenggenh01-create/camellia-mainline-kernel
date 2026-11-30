@@ -31,6 +31,7 @@
 #include <linux/acpi.h>
 #include <linux/bootconfig.h>
 #include <linux/console.h>
+#include <linux/font.h>
 #include <linux/nmi.h>
 #include <linux/percpu.h>
 #include <linux/kmod.h>
@@ -111,12 +112,75 @@
 #include <asm/sections.h>
 #include <asm/cacheflush.h>
 
+#include "initramfs_internal.h"
+
 #define CREATE_TRACE_POINTS
 #include <trace/events/initcall.h>
 
 #include <kunit/test.h>
 
 static int kernel_init(void *);
+
+extern void arm64_diag_marker(u32 color, u32 row);
+
+static void __ref c_fb_marker(u32 color, u32 row, bool early)
+{
+	phys_addr_t addr = 0x7ba10000ULL + (u64)row * 4352;
+	size_t size = 1080 * sizeof(u32);
+	void __iomem *io;
+	unsigned int i;
+
+	if (early)
+		io = early_ioremap(addr, size);
+	else
+		io = ioremap_wc(addr, size);
+	if (!io)
+		return;
+
+	for (i = 0; i < 1080; i++)
+		__raw_writel(color, io + i * sizeof(u32));
+	wmb();
+
+	if (early)
+		early_iounmap(io, size);
+	else
+		iounmap(io);
+}
+
+/* Camellia boot diagnostics before the framebuffer console takes over. */
+void __init camellia_boot_status(const char *status)
+{
+	enum { stride = 4352, row = 896, left = 28, columns = 64 };
+	const phys_addr_t start = 0x7ba10000ULL + row * stride + left * sizeof(u32);
+	const u8 *font;
+	void __iomem *fb;
+	unsigned int len, x, y;
+
+	if (!IS_ENABLED(CONFIG_FONT_8x16))
+		return;
+
+	font = font_vga_8x16.data;
+	len = strnlen(status, columns);
+	fb = ioremap_wc(start, 32 * stride);
+	if (!fb)
+		return;
+
+	for (y = 0; y < 32; y++) {
+		void __iomem *line = fb + y * stride;
+
+		for (x = 0; x < columns * 16; x++) {
+			unsigned int column = x / 16;
+			u8 glyph = column < len ? (u8)status[column] : ' ';
+			u8 bits = font[glyph * 16 + y / 2];
+			u32 color = bits & (0x80 >> (x / 2 % 8)) ?
+				0xffffffff : 0xff000000;
+
+			__raw_writel(color, line + x * sizeof(u32));
+		}
+	}
+	wmb();
+	iounmap(fb);
+}
 
 /*
  * Debug helper: via this flag we know that we are in 'early bootup code'
@@ -907,7 +971,7 @@ static void __init early_numa_node_init(void)
 }
 
 asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
-void start_kernel(void)
+void __start_kernel_c(void)
 {
 	char *command_line;
 	char *after_dashes;
@@ -930,6 +994,8 @@ void start_kernel(void)
 	page_address_init();
 	pr_notice("%s", linux_banner);
 	setup_arch(&command_line);
+	c_fb_marker(0xffff8040, 2016, true);
+	c_fb_marker(0xffa05050, 448, true);
 	/* Static keys and static calls are needed by LSMs */
 	jump_label_init();
 	static_call_init();
@@ -1108,6 +1174,8 @@ void start_kernel(void)
 	kcsan_init();
 
 	/* Do the rest non-__init'ed, we're now alive */
+	c_fb_marker(0xff80ff40, 2017, false);
+	c_fb_marker(0xff50f0a0, 480, false);
 	rest_init();
 
 	/*
@@ -1341,8 +1409,15 @@ static void __init do_initcall_level(int level, char *command_line)
 		   NULL, ignore_unknown_bootoption);
 
 	do_trace_initcall_level(initcall_level_names[level]);
-	for (fn = initcall_levels[level]; fn < initcall_levels[level+1]; fn++)
-		do_one_initcall(initcall_from_entry(fn));
+	for (fn = initcall_levels[level]; fn < initcall_levels[level+1]; fn++) {
+		initcall_t call = initcall_from_entry(fn);
+		char status[65];
+
+		scnprintf(status, sizeof(status), "v57 %s %ps",
+			  initcall_level_names[level], (void *)call);
+		camellia_boot_status(status);
+		do_one_initcall(call);
+	}
 }
 
 static void __init do_initcalls(void)
@@ -1478,11 +1553,17 @@ static int __ref kernel_init(void *unused)
 	/*
 	 * Wait until kthreadd is all set-up.
 	 */
-	wait_for_completion(&kthreadd_done);
+		wait_for_completion(&kthreadd_done);
+		c_fb_marker(0xff40ffff, 2018, false);
+		c_fb_marker(0xff50a0a0, 512, false);
 
-	kernel_init_freeable();
+		kernel_init_freeable();
+		c_fb_marker(0xff50a0f0, 544, false);
+
 	/* need to finish all async __init code before freeing the memory */
+	camellia_boot_status("v57 waiting for async init");
 	async_synchronize_full();
+	camellia_boot_status("v57 preparing to execute init");
 
 	system_state = SYSTEM_FREEING_INITMEM;
 	kprobe_free_init_mem();
@@ -1505,8 +1586,11 @@ static int __ref kernel_init(void *unused)
 
 	do_sysctl_args();
 
-	if (ramdisk_execute_command) {
-		ret = run_init_process(ramdisk_execute_command);
+		if (ramdisk_execute_command) {
+			c_fb_marker(0xffff40ff, 2019, false);
+			c_fb_marker(0xffa050f0, 576, false);
+			ret = run_init_process(ramdisk_execute_command);
+
 		if (!ret)
 			return 0;
 		pr_err("Failed to execute %s (error %d)\n",
@@ -1573,15 +1657,18 @@ static noinline void __init kernel_init_freeable(void)
 
 	cad_pid = get_pid(task_pid(current));
 
+	camellia_boot_status("v57 preparing secondary CPUs");
 	smp_prepare_cpus(setup_max_cpus);
 
 	workqueue_init();
 
 	init_mm_internals();
 
+	camellia_boot_status("v57 running pre-SMP initcalls");
 	do_pre_smp_initcalls();
 	lockup_detector_init();
 
+	camellia_boot_status("v57 starting secondary CPUs");
 	smp_init();
 	sched_init_smp();
 
@@ -1590,11 +1677,14 @@ static noinline void __init kernel_init_freeable(void)
 	padata_init();
 	page_alloc_init_late();
 
+	camellia_boot_status("v57 starting driver initialization");
 	do_basic_setup();
 
 	kunit_run_all_tests();
 
+	camellia_boot_status("v57 waiting for initramfs");
 	wait_for_initramfs();
+	camellia_boot_status("v57 opening /dev/console");
 	console_on_rootfs();
 
 	/*
@@ -1607,6 +1697,7 @@ static noinline void __init kernel_init_freeable(void)
 		pr_warn("check access for rdinit=%s failed: %i, ignoring\n",
 			ramdisk_execute_command, ramdisk_command_access);
 		ramdisk_execute_command = NULL;
+		camellia_boot_status("v57 /init missing, preparing root device");
 		prepare_namespace();
 	}
 

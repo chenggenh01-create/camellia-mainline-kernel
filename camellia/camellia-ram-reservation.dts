@@ -1,0 +1,43 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    fragment@0 {
+        target-path = "/reserved-memory";
+
+        __overlay__ {
+            #address-cells = <2>;
+            #size-cells = <2>;
+
+            /*
+             * The stock Android /proc/iomem leaves these ranges out of
+             * System RAM. Keep the modem's dynamically released memory
+             * reserved because mainline does not perform the AMMS handshake.
+             */
+            memory@86000000 {
+                reg = <0 0x86000000 0 0x02960000>;
+                no-map;
+            };
+
+            memory@89000000 {
+                reg = <0 0x89000000 0 0x00800000>;
+                no-map;
+            };
+
+            memory@8c960000 {
+                reg = <0 0x8c960000 0 0x016a0000>;
+                no-map;
+            };
+
+            memory@8f000000 {
+                reg = <0 0x8f000000 0 0x00150000>;
+                no-map;
+            };
+
+            memory@90000000 {
+                reg = <0 0x90000000 0 0x07710000>;
+                no-map;
+            };
+        };
+    };
+};

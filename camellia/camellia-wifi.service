@@ -1,0 +1,10 @@
+[Unit]
+Description=Camellia MT6833 Wi-Fi
+After=systemd-udevd.service display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/run/camellia-wifi/start
+
+[Install]
+WantedBy=graphical.target
