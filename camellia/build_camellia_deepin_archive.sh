@@ -5,6 +5,7 @@ output=$(realpath -m "$2")
 wifi_bundle=${3:-}
 power_bundle=${4:-}
 speaker_build=${5:-}
+keys_build=${6:-}
 if [ -n "$wifi_bundle" ]; then
     wifi_bundle=$(realpath "$wifi_bundle")
 fi
@@ -13,6 +14,9 @@ if [ -n "$power_bundle" ]; then
 fi
 if [ -n "$speaker_build" ]; then
     speaker_build=$(realpath "$speaker_build")
+fi
+if [ -n "$keys_build" ]; then
+    keys_build=$(realpath "$keys_build")
 fi
 kernel=$(realpath "${CAMELLIA_KERNEL_SOURCE:-$(dirname "$(realpath "$0")")/..}")
 stage=$(mktemp -d)
@@ -52,6 +56,11 @@ if [ -n "$speaker_build" ]; then
     install -m 0644 "$workspace/camellia-speaker.service" root/camellia/
     install -d root/camellia/ucm
     install -m 0644 "$workspace/camellia-ucm/"*.conf root/camellia/ucm/
+fi
+if [ -n "$keys_build" ]; then
+    install -D -m 0644 "$keys_build/drivers/input/keyboard/mtk-pmic-keys.ko" \
+        root/camellia/keys/mtk-pmic-keys.ko
+    install -m 0644 "$workspace/camellia-keys.service" root/camellia/
 fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \

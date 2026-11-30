@@ -33,6 +33,7 @@ struct mt6779_keypad {
 	struct clk *clk;
 	u32 n_rows;
 	u32 n_cols;
+	bool mt6833;
 	void (*calc_row_col)(unsigned int key,
 			     unsigned int *row, unsigned int *col);
 	DECLARE_BITMAP(keymap_state, MTK_KPD_NUM_BITS);
@@ -41,6 +42,13 @@ struct mt6779_keypad {
 static const struct regmap_config mt6779_keypad_regmap_cfg = {
 	.reg_bits = 32,
 	.val_bits = 32,
+	.reg_stride = sizeof(u32),
+	.max_register = 36,
+};
+
+static const struct regmap_config mt6833_keypad_regmap_cfg = {
+	.reg_bits = 32,
+	.val_bits = 16,
 	.reg_stride = sizeof(u32),
 	.max_register = 36,
 };
@@ -56,9 +64,27 @@ static irqreturn_t mt6779_keypad_irq_handler(int irq, void *dev_id)
 	unsigned int scancode;
 	unsigned int row_shift = get_count_order(keypad->n_cols);
 	bool pressed;
+	int ret;
 
-	regmap_bulk_read(keypad->regmap, MTK_KPD_MEM,
-			 new_state, MTK_KPD_NUM_MEMS);
+	if (keypad->mt6833) {
+		u16 values[MTK_KPD_NUM_MEMS];
+		u32 state[MTK_KPD_NUM_MEMS];
+		unsigned int i;
+
+		ret = regmap_bulk_read(keypad->regmap, MTK_KPD_MEM, values,
+				       MTK_KPD_NUM_MEMS);
+		if (ret)
+			return IRQ_HANDLED;
+
+		for (i = 0; i < ARRAY_SIZE(state); i++)
+			state[i] = values[i];
+		bitmap_from_arr32(new_state, state, MTK_KPD_NUM_BITS);
+	} else {
+		ret = regmap_bulk_read(keypad->regmap, MTK_KPD_MEM, new_state,
+				       MTK_KPD_NUM_MEMS);
+		if (ret)
+			return IRQ_HANDLED;
+	}
 
 	bitmap_xor(change, new_state, keypad->keymap_state, MTK_KPD_NUM_BITS);
 
@@ -72,6 +98,8 @@ static irqreturn_t mt6779_keypad_irq_handler(int irq, void *dev_id)
 
 		key = bit_nr / 32 * 16 + bit_nr % 32;
 		keypad->calc_row_col(key, &row, &col);
+		if (row >= keypad->n_rows || col >= keypad->n_cols)
+			continue;
 
 		scancode = MATRIX_SCAN_CODE(row, col, row_shift);
 		/* 1: not pressed, 0: pressed */
@@ -126,8 +154,10 @@ static int mt6779_keypad_pdrv_probe(struct platform_device *pdev)
 	if (IS_ERR(base))
 		return PTR_ERR(base);
 
+	keypad->mt6833 = device_is_compatible(&pdev->dev, "mediatek,mt6833-keypad");
 	keypad->regmap = devm_regmap_init_mmio(&pdev->dev, base,
-					       &mt6779_keypad_regmap_cfg);
+					keypad->mt6833 ? &mt6833_keypad_regmap_cfg :
+							 &mt6779_keypad_regmap_cfg);
 	if (IS_ERR(keypad->regmap)) {
 		dev_err(&pdev->dev,
 			"regmap init failed:%pe\n", keypad->regmap);
@@ -195,22 +225,28 @@ static int mt6779_keypad_pdrv_probe(struct platform_device *pdev)
 
 	input_set_capability(keypad->input_dev, EV_MSC, MSC_SCAN);
 
+	/* The MT6833 keypad clock can be left enabled by firmware. */
+	if (keypad->mt6833)
+		keypad->clk = devm_clk_get_optional_enabled(&pdev->dev, "kpd");
+	else
+		keypad->clk = devm_clk_get_enabled(&pdev->dev, "kpd");
+	if (IS_ERR(keypad->clk))
+		return PTR_ERR(keypad->clk);
+
 	regmap_write(keypad->regmap, MTK_KPD_DEBOUNCE,
 		     (debounce * (1 << 5)) & MTK_KPD_DEBOUNCE_MASK);
 
-	if (keys_per_group == 2)
+	if (keypad->mt6833 || keys_per_group == 2)
 		regmap_update_bits(keypad->regmap, MTK_KPD_SEL,
 				   MTK_KPD_SEL_DOUBLE_KP_MODE,
-				   MTK_KPD_SEL_DOUBLE_KP_MODE);
+				   keys_per_group == 2 ? MTK_KPD_SEL_DOUBLE_KP_MODE : 0);
 
-	regmap_update_bits(keypad->regmap, MTK_KPD_SEL, MTK_KPD_SEL_ROW,
-			   MTK_KPD_SEL_ROWMASK(keypad->n_rows));
-	regmap_update_bits(keypad->regmap, MTK_KPD_SEL, MTK_KPD_SEL_COL,
-			   MTK_KPD_SEL_COLMASK(keypad->n_cols));
-
-	keypad->clk = devm_clk_get_enabled(&pdev->dev, "kpd");
-	if (IS_ERR(keypad->clk))
-		return PTR_ERR(keypad->clk);
+	if (!keypad->mt6833) {
+		regmap_update_bits(keypad->regmap, MTK_KPD_SEL, MTK_KPD_SEL_ROW,
+				   MTK_KPD_SEL_ROWMASK(keypad->n_rows));
+		regmap_update_bits(keypad->regmap, MTK_KPD_SEL, MTK_KPD_SEL_COL,
+				   MTK_KPD_SEL_COLMASK(keypad->n_cols));
+	}
 
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0)
@@ -240,6 +276,7 @@ static int mt6779_keypad_pdrv_probe(struct platform_device *pdev)
 }
 
 static const struct of_device_id mt6779_keypad_of_match[] = {
+	{ .compatible = "mediatek,mt6833-keypad" },
 	{ .compatible = "mediatek,mt6779-keypad" },
 	{ .compatible = "mediatek,mt6873-keypad" },
 	{ /* sentinel */ }

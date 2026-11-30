@@ -67,6 +67,11 @@ The AFE adaptation draws on the A22x work linked below. The FS1815
 initialization follows the music preset from the
 [Xiaomi Camellia vendor kernel](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/4b6c276ac99cad51bf4d0bd6ea12a32847403b42/sound/soc/mediatek/fs1815n).
 
+For the physical buttons, add `--keys` to the DTB command and pass the kernel
+build directory as the sixth argument to the archive script. The MT6359 handles
+power and volume up, and the MT6833 keypad handles volume down. All three
+buttons were verified on the phone in Deepin Live.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),

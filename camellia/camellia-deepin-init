@@ -99,6 +99,16 @@ if [ -d /camellia/speaker ]; then
         printf '[Deepin] Could not stage the Camellia speaker service\n' >/dev/console
     fi
 fi
+if [ -d /camellia/keys ]; then
+    if mkdir -p /newroot/etc/systemd/system/graphical.target.wants &&
+        cp -a /camellia/keys /run/camellia-keys &&
+        cp /camellia/camellia-keys.service /newroot/etc/systemd/system/ &&
+        ln -sf ../camellia-keys.service /newroot/etc/systemd/system/graphical.target.wants/camellia-keys.service; then
+        printf '[Deepin] Camellia PMIC buttons staged\n'
+    else
+        printf '[Deepin] Could not stage Camellia PMIC buttons\n' >/dev/console
+    fi
+fi
 /usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'
 
 printf '[Deepin] Starting systemd from the Live root\n'

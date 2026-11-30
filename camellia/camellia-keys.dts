@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/mediatek,mt6833-pinfunc.h>
+
+&wifi_pmic {
+	keys {
+		compatible = "mediatek,mt6359-keys";
+
+		/* fdtoverlay inserts children in reverse order. The PMIC
+		 * driver expects power before home in the merged tree.
+		 */
+		home {
+			linux,keycodes = <KEY_VOLUMEUP>;
+		};
+
+		power {
+			linux,keycodes = <KEY_POWER>;
+			wakeup-source;
+		};
+	};
+};
+
+&wifi_pinctrl {
+	keypad_pins: keypad-pins {
+		pins {
+			pinmux = <PINMUX_GPIO79__FUNC_KPCOL0>,
+				 <PINMUX_GPIO81__FUNC_KPROW0>;
+		};
+	};
+};
+
+&{/soc} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	keypad@10010000 {
+		compatible = "mediatek,mt6833-keypad", "mediatek,mt6779-keypad";
+		reg = <0 0x10010000 0 0x1000>;
+		interrupts = <0 74 IRQ_TYPE_EDGE_RISING>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&keypad_pins>;
+		keypad,num-rows = <1>;
+		keypad,num-columns = <1>;
+		linux,keymap = <MATRIX_KEY(0, 0, KEY_VOLUMEDOWN)>;
+		debounce-delay-ms = <32>;
+	};
+};

@@ -11,6 +11,15 @@ maintainers:
 
 allOf:
   - $ref: /schemas/input/matrix-keymap.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: mediatek,mt6833-keypad
+    else:
+      required:
+        - clocks
+        - clock-names
 
 description: |
   Mediatek's Keypad controller is used to interface a SoC with a matrix-type
@@ -25,6 +34,7 @@ properties:
       - const: mediatek,mt6779-keypad
       - items:
           - enum:
+              - mediatek,mt6833-keypad
               - mediatek,mt6873-keypad
               - mediatek,mt8183-keypad
               - mediatek,mt8365-keypad
@@ -38,6 +48,7 @@ properties:
     maxItems: 1
 
   clocks:
+    description: The keypad clock may be enabled by firmware on MT6833.
     maxItems: 1
 
   clock-names:
@@ -62,8 +73,10 @@ required:
   - compatible
   - reg
   - interrupts
-  - clocks
-  - clock-names
+
+dependentRequired:
+  clocks: [clock-names]
+  clock-names: [clocks]
 
 unevaluatedProperties: false
 
