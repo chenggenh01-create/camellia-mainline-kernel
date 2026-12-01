@@ -144,6 +144,13 @@ config BACKLIGHT_CLASS_DEVICE
 
 if BACKLIGHT_CLASS_DEVICE
 
+config BACKLIGHT_LM3697_CAMELLIA
+	tristate "TI LM3697 backlight on Xiaomi Camellia"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Control the bootloader-configured LM3697 LCD backlight on Camellia.
+
 config BACKLIGHT_ATMEL_LCDC
 	bool "Atmel LCDC Contrast-as-Backlight control"
 	depends on FB_ATMEL

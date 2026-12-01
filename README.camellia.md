@@ -72,6 +72,11 @@ build directory as the sixth argument to the archive script. The MT6359 handles
 power and volume up, and the MT6833 keypad handles volume down. All three
 buttons were verified on the phone in Deepin Live.
 
+Add `--backlight` to the DTB command for the LM3697 display variant. The
+Camellia kernel configuration enables the driver at boot. It preserves the
+firmware's panel settings and exposes brightness through Linux's backlight
+class. The Deepin Control Center slider was verified on the phone.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),

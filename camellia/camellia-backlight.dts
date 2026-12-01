@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&speaker_bus {
+	backlight@36 {
+		compatible = "xiaomi,camellia-lm3697";
+		reg = <0x36>;
+	};
+};
