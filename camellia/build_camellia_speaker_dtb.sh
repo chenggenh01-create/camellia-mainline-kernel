@@ -3,7 +3,7 @@ set -euo pipefail
 
 workspace=$(dirname "$(realpath "$0")")
 usage() {
-    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight]\n' "$0" >&2
+    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight] [--rotation]\n' "$0" >&2
     exit 2
 }
 [ "$#" -ge 2 ] || usage
@@ -12,10 +12,12 @@ output=$2
 shift 2
 keys_enabled=false
 backlight_enabled=false
+rotation_enabled=false
 for option in "$@"; do
     case "$option" in
         --keys) keys_enabled=true ;;
         --backlight) backlight_enabled=true ;;
+        --rotation) rotation_enabled=true ;;
         *) usage ;;
     esac
 done
@@ -40,6 +42,10 @@ if "$backlight_enabled"; then
     dtc -q -@ -I dts -O dtb -o "$scratch/backlight.dtbo" "$workspace/camellia-backlight.dts"
     overlays+=("$scratch/backlight.dtbo")
 fi
+if "$rotation_enabled"; then
+    dtc -q -@ -I dts -O dtb -o "$scratch/rotation.dtbo" "$workspace/camellia-rotation.dts"
+    overlays+=("$scratch/rotation.dtbo")
+fi
 fdtoverlay -i "$scratch/i2c.dtb" -o "$output" "${overlays[@]}"
 if "$keys_enabled"; then
     keys=/soc/pwrap@10026000/pmic/keys
@@ -52,6 +58,11 @@ if "$backlight_enabled"; then
     backlight=/soc/i2c@11f00000/backlight@36
     test "$(fdtget -t x "$output" "$backlight" reg)" = 36
     test "$(fdtget "$output" "$backlight" compatible)" = xiaomi,camellia-lm3697
+fi
+if "$rotation_enabled"; then
+    sensor=/soc/spi@11012000/accelerometer@0
+    test "$(fdtget -t s "$output" "$sensor" compatible)" = invensense,icm40607
+    test "$(fdtget -t s "$output" "$sensor" mount-matrix)" = '1 0 0 0 1 0 0 0 1'
 fi
 fdtput -t s "$output" /chosen bootargs \
     'console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused initramfs_async=0 maxcpus=6 boot=live components=user-setup live-config.username=liveuser live-config.user-default-groups=audio,video,render,input,plugdev,netdev'

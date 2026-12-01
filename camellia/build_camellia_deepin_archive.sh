@@ -6,6 +6,7 @@ wifi_bundle=${3:-}
 power_bundle=${4:-}
 speaker_build=${5:-}
 keys_build=${6:-}
+rotation=${7:-}
 if [ -n "$wifi_bundle" ]; then
     wifi_bundle=$(realpath "$wifi_bundle")
 fi
@@ -27,7 +28,7 @@ tar --numeric-owner -xzf "$workspace/alpine-minirootfs-3.23.8-aarch64.tar.gz" -C
 install -m 0755 "$workspace/camellia-deepin-init" root/init
 install -D -m 0755 "$workspace/camellia-usb-console" root/usr/local/sbin/camellia-usb-console
 install -D -m 0644 "$workspace/focaltech_ts_fw_tianma.bin" root/lib/firmware/focaltech_ts_fw_tianma.bin
-install -m 0644 "$workspace/"{20-camellia-fbdev.conf,80-camellia-live.conf,camellia-usb-console.service} root/camellia/
+install -m 0644 "$workspace/"{20-camellia-fbdev.conf,20-camellia-modesetting.conf,80-camellia-live.conf,camellia-usb-console.service} root/camellia/
 if [ -n "$wifi_bundle" ]; then
     cp -a "$wifi_bundle" root/camellia/wifi
     install -m 0755 "$workspace/camellia-wifi-start" root/camellia/wifi/start
@@ -61,6 +62,9 @@ if [ -n "$keys_build" ]; then
     install -D -m 0644 "$keys_build/drivers/input/keyboard/mtk-pmic-keys.ko" \
         root/camellia/keys/mtk-pmic-keys.ko
     install -m 0644 "$workspace/camellia-keys.service" root/camellia/
+fi
+if [ "$rotation" = rotation ]; then
+    install -m 0644 "$workspace/"{camellia-auto-rotate.py,camellia-auto-rotate.service} root/camellia/
 fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \

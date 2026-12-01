@@ -398,6 +398,14 @@ config HID_SENSOR_ACCEL_3D
 	  To compile this driver as a module, choose M here: the
 	  module will be called hid-sensor-accel-3d.
 
+config ICM40607_SPI
+	tristate "TDK InvenSense ICM-40607 accelerometer (SPI)"
+	depends on SPI
+	select REGMAP_SPI
+	help
+	  Enable polled acceleration readings on the TDK InvenSense ICM-40607.
+	  The module is called icm40607.
+
 config IIO_CROS_EC_ACCEL_LEGACY
 	tristate "ChromeOS EC Legacy Accelerometer Sensor"
 	depends on IIO_CROS_EC_SENSORS_CORE

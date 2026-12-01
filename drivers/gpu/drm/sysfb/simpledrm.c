@@ -3,6 +3,7 @@
 #include <linux/aperture.h>
 #include <linux/clk.h>
 #include <linux/of_clk.h>
+#include <linux/of.h>
 #include <linux/minmax.h>
 #include <linux/of_reserved_mem.h>
 #include <linux/platform_data/simplefb.h>
@@ -750,9 +751,10 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	max_width = max_t(unsigned long, width, DRM_SHADOW_PLANE_MAX_WIDTH);
 	max_height = max_t(unsigned long, height, DRM_SHADOW_PLANE_MAX_HEIGHT);
 
-	dev->mode_config.min_width = width;
+	/* Software rotation may use a framebuffer smaller than the mode on one axis. */
+	dev->mode_config.min_width = 1;
 	dev->mode_config.max_width = max_width;
-	dev->mode_config.min_height = height;
+	dev->mode_config.min_height = 1;
 	dev->mode_config.max_height = max_height;
 	dev->mode_config.preferred_depth = format->depth;
 	dev->mode_config.funcs = &simpledrm_mode_config_funcs;
@@ -793,8 +795,10 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	/* Connector */
 
 	connector = &sdev->connector;
+	/* Camellia's bootloader framebuffer drives the integrated DSI panel. */
 	ret = drm_connector_init(dev, connector, &simpledrm_connector_funcs,
-				 DRM_MODE_CONNECTOR_Unknown);
+				 of_machine_is_compatible("xiaomi,camellia") ?
+				 DRM_MODE_CONNECTOR_DSI : DRM_MODE_CONNECTOR_Unknown);
 	if (ret)
 		return ERR_PTR(ret);
 	drm_connector_helper_add(connector, &simpledrm_connector_helper_funcs);

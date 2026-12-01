@@ -62,7 +62,11 @@ mount -t overlay -o lowerdir=/run/live/extra:/run/live/base,upperdir=/run/live/u
 
 mkdir -p /newroot/etc/X11/xorg.conf.d /newroot/etc/lightdm/lightdm.conf.d \
     /newroot/etc/systemd/system/multi-user.target.wants
-cp /camellia/20-camellia-fbdev.conf /newroot/etc/X11/xorg.conf.d/ || fail 'cannot configure Xorg'
+xorg_config=20-camellia-fbdev.conf
+if [ -c /dev/dri/card0 ]; then
+    xorg_config=20-camellia-modesetting.conf
+fi
+cp "/camellia/$xorg_config" /newroot/etc/X11/xorg.conf.d/ || fail 'cannot configure Xorg'
 cp /camellia/80-camellia-live.conf /newroot/etc/lightdm/lightdm.conf.d/ || fail 'cannot configure LightDM'
 cp /camellia/camellia-usb-console.service /newroot/etc/systemd/system/ || fail 'cannot configure USB console'
 ln -sf ../camellia-usb-console.service /newroot/etc/systemd/system/multi-user.target.wants/camellia-usb-console.service
@@ -107,6 +111,17 @@ if [ -d /camellia/keys ]; then
         printf '[Deepin] Camellia PMIC buttons staged\n'
     else
         printf '[Deepin] Could not stage Camellia PMIC buttons\n' >/dev/console
+    fi
+fi
+if [ -f /camellia/camellia-auto-rotate.service ]; then
+    user_units=/newroot/etc/systemd/user
+    if mkdir -p /newroot/usr/local/libexec "$user_units/graphical-session.target.wants" &&
+        cp /camellia/camellia-auto-rotate.py /newroot/usr/local/libexec/ &&
+        cp /camellia/camellia-auto-rotate.service "$user_units/" &&
+        ln -sf ../camellia-auto-rotate.service "$user_units/graphical-session.target.wants/camellia-auto-rotate.service"; then
+        printf '[Deepin] Camellia automatic rotation service staged\n'
+    else
+        printf '[Deepin] Could not stage automatic rotation\n' >/dev/console
     fi
 fi
 /usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'

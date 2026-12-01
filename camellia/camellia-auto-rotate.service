@@ -1,0 +1,11 @@
+[Unit]
+Description=Camellia automatic display rotation
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/libexec/camellia-auto-rotate.py
+Restart=on-failure
+RestartSec=3

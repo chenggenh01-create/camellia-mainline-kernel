@@ -77,6 +77,14 @@ Camellia kernel configuration enables the driver at boot. It preserves the
 firmware's panel settings and exposes brightness through Linux's backlight
 class. The Deepin Control Center slider was verified on the phone.
 
+For automatic rotation, add `--rotation` to the DTB command and pass
+`rotation` as the seventh archive argument. The kernel exposes the SPI
+ICM-40607 accelerometer through IIO. The Deepin image needs
+`iio-sensor-proxy` and `python3-dbus`. A user service reads the sensor
+orientation and applies it through Deepin's Display1 interface. Xorg uses
+the modesetting driver on simpledrm. Portrait, both landscape directions,
+touch alignment and hardware brightness were verified on the phone.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),
