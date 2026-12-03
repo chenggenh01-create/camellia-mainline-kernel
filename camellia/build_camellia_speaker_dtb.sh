@@ -75,6 +75,6 @@ if "$rotation_enabled"; then
     test "$(fdtget -t s "$output" "$sensor" mount-matrix)" = '1 0 0 0 1 0 0 0 1'
 fi
 fdtput -t s "$output" /chosen bootargs \
-    'console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused initramfs_async=0 maxcpus=6 boot=live components=user-setup live-config.username=liveuser live-config.user-default-groups=audio,video,render,input,plugdev,netdev'
+    'console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused initramfs_async=0 maxcpus=8 boot=live components=user-setup live-config.username=liveuser live-config.user-default-groups=audio,video,render,input,plugdev,netdev'
 test "$(fdtget "$output" /sound model)" = Camellia
 test "$(fdtget -t x "$output" /soc/i2c@11f00000/amplifier@34 reg)" = 34
