@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc/pwrap@10026000/pmic/regulators} {
+	camellia_gpu_supply: buck_vproc1 {
+	};
+
+	ldo_vsram_md {
+		regulator-always-on;
+	};
+};

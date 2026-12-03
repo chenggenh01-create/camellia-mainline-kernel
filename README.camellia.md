@@ -95,6 +95,23 @@ triggers screen-off after 60 seconds on USB power or battery. Selecting
 Lock Screen from the power menu blanks the display separately from the
 idle setting. A short power-button press wakes the lock screen.
 
+For Mali-G57 acceleration, build the kernel and modules with
+`camellia_deepin_defconfig`. Add `--keys --rotation --screen-off` to the
+speaker DTB command. The following command prepares the GPU boot DTB and module bundle.
+
+```sh
+camellia/build_camellia_gpu.sh "$build" "$build/camellia-speaker.dtb" \
+  "$build/camellia-gpu.dtb" "$build/gpu-bundle" "$wifi_bundle"
+```
+
+Here `wifi_bundle` points to the same bundle used for the Deepin archive.
+Pass the GPU bundle as the ninth argument to
+`camellia/build_camellia_deepin_archive.sh` and use the generated
+`camellia-gpu.dtb` for the boot image. The Live service applies the GPU
+overlay after loading the PMIC regulator driver. Xorg enables glamor with
+Mesa Panfrost. Direct OpenGL acceleration was verified on the phone.
+The GPU currently runs at a fixed 218.4 MHz.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),

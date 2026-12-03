@@ -119,6 +119,18 @@ if [ -d /camellia/power ]; then
         printf '[Deepin] Could not stage the Camellia power service\n' >/dev/console
     fi
 fi
+if [ -d /camellia/gpu ]; then
+    units=/newroot/etc/systemd/system
+    if mkdir -p "$units/graphical.target.wants" &&
+        cp -a /camellia/gpu /run/camellia-gpu &&
+        cp /camellia/camellia-gpu.service "$units/" &&
+        ln -sf ../camellia-gpu.service "$units/graphical.target.wants/camellia-gpu.service" &&
+        cp /camellia/20-camellia-gpu-modesetting.conf /newroot/etc/X11/xorg.conf.d/20-camellia-modesetting.conf; then
+        printf '[Deepin] Camellia GPU service staged\n'
+    else
+        printf '[Deepin] Could not stage GPU service\n' >/dev/console
+    fi
+fi
 if [ -d /camellia/speaker ]; then
     ucm=/newroot/usr/share/alsa/ucm2/conf.d/mt6833_mt6359
     if mkdir -p "$ucm" /newroot/etc/systemd/system/graphical.target.wants &&

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/mediatek,mt6833-clk.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/power/mediatek,mt6833-power.h>
+
+&{/soc/syscon@10006000} {
+	gpu_spm: gpu-power-controller {
+		compatible = "mediatek,mt6833-power-controller";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		#power-domain-cells = <1>;
+		mediatek,infracfg = <&wifi_infra>;
+		power-domain@2 {
+			reg = <MT6833_POWER_DOMAIN_MFG0>;
+			domain-supply = <&camellia_gpu_supply>;
+			clocks = <&speaker_topckgen CLK_TOP_MFG_REF_SEL>;
+			clock-names = "mfg";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			#power-domain-cells = <0>;
+
+			power-domain@3 {
+				reg = <MT6833_POWER_DOMAIN_MFG1>;
+				mediatek,infracfg-nao = <&gpu_infrapdn>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+				#power-domain-cells = <0>;
+
+				power-domain@4 {
+					reg = <MT6833_POWER_DOMAIN_MFG2>;
+					#power-domain-cells = <0>;
+				};
+
+				power-domain@5 {
+					reg = <MT6833_POWER_DOMAIN_MFG3>;
+					#power-domain-cells = <0>;
+				};
+			};
+		};
+	};
+};
+
+&{/soc} {
+	gpu_infrapdn: syscon@10215000 {
+		compatible = "mediatek,mt6833-infracfg-pdn", "syscon";
+		reg = <0 0x10215000 0 0x1000>;
+	};
+
+	mfgcfg: clock-controller@13fbf000 {
+		compatible = "mediatek,mt6833-mfgcfg";
+		reg = <0 0x13fbf000 0 0x1000>;
+		#clock-cells = <1>;
+		power-domains = <&gpu_spm MT6833_POWER_DOMAIN_MFG1>;
+	};
+
+	gpu@13000000 {
+		compatible = "mediatek,mt6833-mali", "arm,mali-valhall-jm";
+		reg = <0 0x13000000 0 0x4000>;
+		interrupts = <GIC_SPI 366 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 365 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 364 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "job", "mmu", "gpu";
+		clocks = <&mfgcfg CLK_MFGCFG_BG3D>;
+		clock-names = "core";
+		assigned-clocks = <&speaker_topckgen CLK_TOP_MFG_REF_SEL>,
+				  <&speaker_topckgen CLK_TOP_MFG_PLL_SEL>;
+		assigned-clock-parents = <&speaker_topckgen CLK_TOP_MAINPLL_D5_D2>,
+					 <&speaker_topckgen CLK_TOP_MFG_REF_SEL>;
+		mali-supply = <&camellia_gpu_supply>;
+		power-domains = <&gpu_spm MT6833_POWER_DOMAIN_MFG2>,
+				<&gpu_spm MT6833_POWER_DOMAIN_MFG3>;
+		power-domain-names = "core0", "core1";
+	};
+};

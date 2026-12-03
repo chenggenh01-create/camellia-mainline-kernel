@@ -8,6 +8,10 @@ speaker_build=${5:-}
 keys_build=${6:-}
 rotation=${7:-}
 screen_power=${8:-}
+gpu_bundle=${9:-}
+if [ -n "$gpu_bundle" ]; then
+    gpu_bundle=$(realpath "$gpu_bundle")
+fi
 if [ -n "$wifi_bundle" ]; then
     wifi_bundle=$(realpath "$wifi_bundle")
 fi
@@ -70,6 +74,12 @@ fi
 if [ "$screen_power" = screen-off ]; then
     install -m 0644 "$workspace/"{45camellia-display-power,camellia-screen-off.py,camellia-screen-off.service} root/camellia/
     install -m 0644 "$workspace/"{camellia-display-controls.py,camellia-display-controls.service,camellia-display-controls.desktop} root/camellia/
+fi
+if [ -n "$gpu_bundle" ]; then
+    install -d root/camellia/gpu
+    install -m 0644 "$gpu_bundle/"*.ko root/camellia/gpu/
+    install -m 0755 "$workspace/camellia-gpu-start" root/camellia/gpu/start
+    install -m 0644 "$workspace/"{camellia-gpu.service,20-camellia-gpu-modesetting.conf} root/camellia/
 fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \

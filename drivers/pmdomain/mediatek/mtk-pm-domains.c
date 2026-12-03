@@ -49,6 +49,7 @@
 struct scpsys_domain {
 	struct generic_pm_domain genpd;
 	const struct scpsys_domain_data *data;
+	struct regmap *way_regmap;
 	struct scpsys *scpsys;
 	int num_clks;
 	struct clk_bulk_data *clks;
@@ -201,8 +202,35 @@ static int scpsys_bus_protect_set(struct scpsys_domain *pd,
 					MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 }
 
+#define MT6833_MFG1_WAY_EN		0x004c
+#define MT6833_MFG1_WAY_EN_MASK		GENMASK(12, 11)
+#define MT6833_MFG1_WAY_EN_OFF		BIT(12)
+
+static int scpsys_mfg1_set_way(struct scpsys_domain *pd, bool enable)
+{
+	u32 expected = enable ? MT6833_MFG1_WAY_EN_MASK : MT6833_MFG1_WAY_EN_OFF;
+	u32 val;
+	int ret;
+
+	if (!pd->way_regmap)
+		return 0;
+
+	ret = regmap_write(pd->way_regmap, MT6833_MFG1_WAY_EN, expected);
+	if (ret)
+		return ret;
+
+	return regmap_read_poll_timeout(pd->way_regmap, MT6833_MFG1_WAY_EN, val,
+					(val & MT6833_MFG1_WAY_EN_MASK) == expected,
+					MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
+}
+
 static int scpsys_bus_protect_enable(struct scpsys_domain *pd)
 {
+	int ret = scpsys_mfg1_set_way(pd, false);
+
+	if (ret)
+		return ret;
+
 	for (int i = 0; i < SPM_MAX_BUS_PROT_DATA; i++) {
 		const struct scpsys_bus_prot_data *bpd = &pd->data->bp_cfg[i];
 		int ret;
@@ -223,6 +251,11 @@ static int scpsys_bus_protect_enable(struct scpsys_domain *pd)
 
 static int scpsys_bus_protect_disable(struct scpsys_domain *pd)
 {
+	int ret = scpsys_mfg1_set_way(pd, true);
+
+	if (ret)
+		return ret;
+
 	for (int i = SPM_MAX_BUS_PROT_DATA - 1; i >= 0; i--) {
 		const struct scpsys_bus_prot_data *bpd = &pd->data->bp_cfg[i];
 		int ret;
@@ -547,6 +580,14 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 
 	pd->data = domain_data;
 	pd->scpsys = scpsys;
+
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_MFG1_WAY_EN)) {
+		pd->way_regmap = syscon_regmap_lookup_by_phandle(node, "mediatek,infracfg-nao");
+		if (IS_ERR(pd->way_regmap))
+			return dev_err_cast_probe(scpsys->dev, pd->way_regmap,
+						  "%pOF: failed to get MFG1 way controls\n",
+						  node);
+	}
 
 	if (MTK_SCPD_CAPS(pd, MTK_SCPD_DOMAIN_SUPPLY)) {
 		pd->supply = devm_of_regulator_get_optional(scpsys->dev, node, "domain");

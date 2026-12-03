@@ -1,0 +1,13 @@
+[Unit]
+Description=Camellia Mali-G57 GPU
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/run/camellia-gpu/start
+RemainAfterExit=yes
+TimeoutStartSec=20
+
+[Install]
+WantedBy=graphical.target

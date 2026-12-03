@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+cd /run/camellia-gpu
+
+load_module() {
+    [ -d "/sys/module/$1" ] || insmod "./$2.ko"
+}
+
+load_module mtk_pmic_wrap mtk-pmic-wrap
+load_module mfd_core mfd-core
+load_module mt6397 mt6397
+load_module mt6359_regulator mt6359-regulator
+[ -L /sys/bus/platform/devices/mt6359-regulator/driver ] || {
+    printf '%s\n' 'Camellia MT6359 regulator driver did not bind' >&2
+    exit 1
+}
+
+load_module camellia_gpu_overlay camellia-gpu-overlay
+load_module clk_mt6833_mfgcfg clk-mt6833-mfgcfg
+load_module gpu_sched gpu-sched
+load_module panfrost panfrost
+
+for device in /sys/bus/platform/devices/13000000.gpu/drm/renderD*; do
+    [ -e "$device" ] && exit 0
+done
+printf '%s\n' 'Panfrost did not create a render node' >&2
+exit 1
