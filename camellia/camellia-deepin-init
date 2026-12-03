@@ -67,6 +67,34 @@ if [ -c /dev/dri/card0 ]; then
     xorg_config=20-camellia-modesetting.conf
 fi
 cp "/camellia/$xorg_config" /newroot/etc/X11/xorg.conf.d/ || fail 'cannot configure Xorg'
+if [ -f /camellia/45camellia-display-power ]; then
+    cp /camellia/45camellia-display-power /newroot/etc/X11/Xsession.d/ ||
+        printf '[Deepin] Could not enable DPMS at login\n' >/dev/console
+fi
+if [ -f /camellia/camellia-screen-off.service ]; then
+    user_units=/newroot/etc/systemd/user
+    if mkdir -p /newroot/usr/local/libexec "$user_units/graphical-session.target.wants" &&
+        cp /camellia/camellia-screen-off.py /newroot/usr/local/libexec/ &&
+        cp /camellia/camellia-screen-off.service "$user_units/" &&
+        ln -sf ../camellia-screen-off.service "$user_units/graphical-session.target.wants/camellia-screen-off.service"; then
+        printf '[Deepin] Camellia idle screen power service staged\n'
+    else
+        printf '[Deepin] Could not stage idle screen power service\n' >/dev/console
+    fi
+fi
+if [ -f /camellia/camellia-display-controls.service ]; then
+    user_units=/newroot/etc/systemd/user
+    if mkdir -p /newroot/usr/local/libexec /newroot/usr/share/applications \
+        "$user_units/graphical-session.target.wants" &&
+        cp /camellia/camellia-display-controls.py /newroot/usr/local/libexec/ &&
+        cp /camellia/camellia-display-controls.desktop /newroot/usr/share/applications/ &&
+        cp /camellia/camellia-display-controls.service "$user_units/" &&
+        ln -sf ../camellia-display-controls.service "$user_units/graphical-session.target.wants/camellia-display-controls.service"; then
+        printf '[Deepin] Camellia display controls staged\n'
+    else
+        printf '[Deepin] Could not stage Camellia display controls\n' >/dev/console
+    fi
+fi
 cp /camellia/80-camellia-live.conf /newroot/etc/lightdm/lightdm.conf.d/ || fail 'cannot configure LightDM'
 cp /camellia/camellia-usb-console.service /newroot/etc/systemd/system/ || fail 'cannot configure USB console'
 ln -sf ../camellia-usb-console.service /newroot/etc/systemd/system/multi-user.target.wants/camellia-usb-console.service

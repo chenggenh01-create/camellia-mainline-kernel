@@ -1,0 +1,13 @@
+[Unit]
+Description=Camellia idle screen power management
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/liveuser/.Xauthority
+ExecStart=/usr/bin/python3 /usr/local/libexec/camellia-screen-off.py
+Restart=on-failure
+RestartSec=3

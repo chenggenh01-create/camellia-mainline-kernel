@@ -85,6 +85,16 @@ orientation and applies it through Deepin's Display1 interface. Xorg uses
 the modesetting driver on simpledrm. Portrait, both landscape directions,
 touch alignment and hardware brightness were verified on the phone.
 
+For screen blanking, add `--screen-off` to the DTB command and pass
+`screen-off` as the eighth archive argument, after `rotation`. The DTB
+option includes the LM3697 overlay and links its backlight to simpledrm.
+The Deepin image needs GTK 3, `python3-gi`, `python3-dbus`, `xset` and
+`libXss.so.1`. The Display Controls window switches automatic rotation
+and screen blanking independently. With blanking enabled, X11 idle time
+triggers screen-off after 60 seconds on USB power or battery. Selecting
+Lock Screen from the power menu blanks the display separately from the
+idle setting. A short power-button press wakes the lock screen.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),

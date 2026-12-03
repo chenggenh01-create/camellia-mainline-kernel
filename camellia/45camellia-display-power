@@ -1,0 +1,4 @@
+# Sourced by Xsession before starting Deepin's power service.
+if [ -n "${DISPLAY:-}" ] && [ -r /sys/class/drm/card0-DSI-1/dpms ]; then
+    /usr/bin/xset +dpms
+fi

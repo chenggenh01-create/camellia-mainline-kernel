@@ -7,6 +7,7 @@ power_bundle=${4:-}
 speaker_build=${5:-}
 keys_build=${6:-}
 rotation=${7:-}
+screen_power=${8:-}
 if [ -n "$wifi_bundle" ]; then
     wifi_bundle=$(realpath "$wifi_bundle")
 fi
@@ -65,6 +66,10 @@ if [ -n "$keys_build" ]; then
 fi
 if [ "$rotation" = rotation ]; then
     install -m 0644 "$workspace/"{camellia-auto-rotate.py,camellia-auto-rotate.service} root/camellia/
+fi
+if [ "$screen_power" = screen-off ]; then
+    install -m 0644 "$workspace/"{45camellia-display-power,camellia-screen-off.py,camellia-screen-off.service} root/camellia/
+    install -m 0644 "$workspace/"{camellia-display-controls.py,camellia-display-controls.service,camellia-display-controls.desktop} root/camellia/
 fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \

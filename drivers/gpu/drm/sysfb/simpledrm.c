@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include <linux/aperture.h>
+#include <linux/backlight.h>
 #include <linux/clk.h>
 #include <linux/of_clk.h>
 #include <linux/of.h>
@@ -203,6 +204,7 @@ simplefb_get_memory_of(struct drm_device *dev, struct device_node *of_node)
 
 struct simpledrm_device {
 	struct drm_sysfb_device sysfb;
+	struct backlight_device *backlight;
 
 	/* clocks */
 #if defined CONFIG_OF && defined CONFIG_COMMON_CLK
@@ -559,8 +561,41 @@ static const struct drm_plane_funcs simpledrm_primary_plane_funcs = {
 	.destroy = drm_plane_cleanup,
 };
 
+static void simpledrm_crtc_atomic_enable(struct drm_crtc *crtc,
+				       struct drm_atomic_state *state)
+{
+	struct simpledrm_device *sdev = container_of(crtc, struct simpledrm_device, crtc);
+	const struct drm_crtc_state *old_state = drm_atomic_get_old_crtc_state(state, crtc);
+	int ret;
+
+	if (old_state->active)
+		return;
+
+	ret = backlight_enable(sdev->backlight);
+	if (ret)
+		drm_warn(crtc->dev, "failed to enable backlight: %d\n", ret);
+}
+
+static void simpledrm_crtc_atomic_disable(struct drm_crtc *crtc,
+					struct drm_atomic_state *state)
+{
+	struct simpledrm_device *sdev = container_of(crtc, struct simpledrm_device, crtc);
+	const struct drm_crtc_state *new_state = drm_atomic_get_new_crtc_state(state, crtc);
+	int ret;
+
+	/* Keep the backlight on across active-to-active modesets. */
+	if (new_state->active)
+		return;
+
+	ret = backlight_disable(sdev->backlight);
+	if (ret)
+		drm_warn(crtc->dev, "failed to disable backlight: %d\n", ret);
+}
+
 static const struct drm_crtc_helper_funcs simpledrm_crtc_helper_funcs = {
 	DRM_SYSFB_CRTC_HELPER_FUNCS,
+	.atomic_enable = simpledrm_crtc_atomic_enable,
+	.atomic_disable = simpledrm_crtc_atomic_disable,
 };
 
 static const struct drm_crtc_funcs simpledrm_crtc_funcs = {
@@ -616,6 +651,13 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	sysfb = &sdev->sysfb;
 	dev = &sysfb->dev;
 	platform_set_drvdata(pdev, sdev);
+
+	if (IS_REACHABLE(CONFIG_BACKLIGHT_CLASS_DEVICE)) {
+		sdev->backlight = devm_of_find_backlight(&pdev->dev);
+		if (IS_ERR(sdev->backlight))
+			return ERR_PTR(dev_err_probe(&pdev->dev, PTR_ERR(sdev->backlight),
+						     "could not get the framebuffer backlight\n"));
+	}
 
 	/*
 	 * Hardware settings

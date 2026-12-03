@@ -3,7 +3,7 @@ set -euo pipefail
 
 workspace=$(dirname "$(realpath "$0")")
 usage() {
-    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight] [--rotation]\n' "$0" >&2
+    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight] [--rotation] [--screen-off]\n' "$0" >&2
     exit 2
 }
 [ "$#" -ge 2 ] || usage
@@ -13,11 +13,13 @@ shift 2
 keys_enabled=false
 backlight_enabled=false
 rotation_enabled=false
+screen_off_enabled=false
 for option in "$@"; do
     case "$option" in
         --keys) keys_enabled=true ;;
         --backlight) backlight_enabled=true ;;
         --rotation) rotation_enabled=true ;;
+        --screen-off) screen_off_enabled=true; backlight_enabled=true ;;
         *) usage ;;
     esac
 done
@@ -46,6 +48,10 @@ if "$rotation_enabled"; then
     dtc -q -@ -I dts -O dtb -o "$scratch/rotation.dtbo" "$workspace/camellia-rotation.dts"
     overlays+=("$scratch/rotation.dtbo")
 fi
+if "$screen_off_enabled"; then
+    dtc -q -@ -I dts -O dtb -o "$scratch/screen-off.dtbo" "$workspace/camellia-screen-off.dts"
+    overlays+=("$scratch/screen-off.dtbo")
+fi
 fdtoverlay -i "$scratch/i2c.dtb" -o "$output" "${overlays[@]}"
 if "$keys_enabled"; then
     keys=/soc/pwrap@10026000/pmic/keys
@@ -58,6 +64,10 @@ if "$backlight_enabled"; then
     backlight=/soc/i2c@11f00000/backlight@36
     test "$(fdtget -t x "$output" "$backlight" reg)" = 36
     test "$(fdtget "$output" "$backlight" compatible)" = xiaomi,camellia-lm3697
+fi
+if "$screen_off_enabled"; then
+    test "$(fdtget -t x "$output" /chosen/framebuffer@7ba10000 backlight)" = \
+        "$(fdtget -t x "$output" "$backlight" phandle)"
 fi
 if "$rotation_enabled"; then
     sensor=/soc/spi@11012000/accelerometer@0

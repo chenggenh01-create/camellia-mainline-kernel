@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Camellia Display Controls
+Name[zh_CN]=显示控制
+Exec=/usr/bin/python3 /usr/local/libexec/camellia-display-controls.py
+Icon=preferences-system
+Type=Application
+Categories=Settings;HardwareSettings;
+Terminal=false

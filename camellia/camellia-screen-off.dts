@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&speaker_bus {
+	camellia_backlight: backlight@36 {
+	};
+};
+
+&{/chosen/framebuffer@7ba10000} {
+	backlight = <&camellia_backlight>;
+};

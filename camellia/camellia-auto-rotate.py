@@ -1,7 +1,9 @@
 #!/usr/bin/python3
 
+import json
 import logging
 import time
+from pathlib import Path
 
 import dbus
 
@@ -12,6 +14,16 @@ DISPLAY_PATH = "/org/deepin/dde/Display1"
 MONITOR = DISPLAY + ".Monitor"
 PROPERTIES = "org.freedesktop.DBus.Properties"
 ROTATIONS = {"normal": 1, "left-up": 2, "bottom-up": 4, "right-up": 8}
+SETTINGS = Path.home() / ".config/camellia/display-features.json"
+DPMS_STATE = Path("/sys/class/drm/card0-DSI-1/dpms")
+
+
+def feature_enabled(name):
+    try:
+        with SETTINGS.open(encoding="utf-8") as settings_file:
+            return bool(json.load(settings_file).get(name, True))
+    except (OSError, ValueError):
+        return True
 
 
 def rotate(session, rotation):
@@ -43,6 +55,13 @@ def main():
     applied = None
     last_error = None
     while True:
+        if not feature_enabled("auto_rotation") or (
+            DPMS_STATE.exists() and DPMS_STATE.read_text().strip() != "On"
+        ):
+            previous = None
+            time.sleep(0.5)
+            continue
+
         orientation = str(sensor.Get(SENSOR, "AccelerometerOrientation",
                                      dbus_interface=PROPERTIES, timeout=3))
         rotation = ROTATIONS.get(orientation)

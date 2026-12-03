@@ -1,0 +1,14 @@
+[Unit]
+Description=Camellia automatic display controls
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=HOME=/home/liveuser
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/liveuser/.Xauthority
+ExecStart=/usr/bin/python3 /usr/local/libexec/camellia-display-controls.py
+Restart=on-failure
+RestartSec=3
