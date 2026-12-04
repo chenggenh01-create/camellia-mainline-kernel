@@ -122,11 +122,14 @@ rendering raised the GPU to 700 MHz and it returned to 390 MHz at idle.
 
 For a persistent Live root, apply `camellia/camellia-persistent-ufs.dts`
 as an overlay to the boot DTB before preparing the GPU bundle. Pass
-`camellia.persistence=<UUID>` in the boot arguments. The UUID must match
-the existing 4 GiB ext4 volume at the 48 GiB offset inside `userdata`.
-The volume must contain `upper` and `work` directories. The initramfs
-checks the partition capacity, ISO size and volume UUID before mounting
-it. If the preceding persistent boot did not complete, the next boot
+`camellia.persistence=<UUID>,<offset-GiB>,<size-GiB>` in the boot arguments
+to select an existing ext4 volume inside `userdata`. For example, the
+tested 8 GiB layout uses `camellia.persistence=<UUID>,63,8`. The shorter
+`camellia.persistence=<UUID>` form selects the original 4 GiB layout at
+offset 48 GiB. Use the UUID and range of the volume provisioned on the
+phone. The volume must contain `upper` and `work` directories. The
+initramfs checks the partition capacity, ISO size and volume UUID before
+mounting it. If the preceding persistent boot did not complete, the next boot
 uses a temporary write layer. The `.boot-in-progress` marker in the
 persistence volume must be cleared before retrying a failed boot.
 Add `camellia.defer-wireless` to start wireless 60 seconds after the
@@ -135,6 +138,19 @@ the Deepin package source and create desktop shortcuts for system apps.
 With persistence and the GPU bundle enabled, GPU initialization waits 50
 seconds before LightDM starts. This gives other boot services time to settle
 while still enabling Xorg glamor for the first desktop session.
+
+Deepin also stores the KWin effects mode per user. If window animations
+are disabled, run the following as the logged-in desktop user to select
+full OpenGL effects and check the compositor renderer.
+
+```sh
+dde-dconfig set -a org.kde.kwin -r org.kde.kwin.compositing -k user_type -v 1
+busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
+```
+
+The tested X11 session reported active OpenGL compositing and `Mali-G57
+(Panfrost)` as the renderer. Deepin saves the setting in the persistent
+volume when one is mounted.
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on

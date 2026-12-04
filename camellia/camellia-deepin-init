@@ -29,11 +29,21 @@ for attempt in $(seq 1 25); do
 done
 [ -n "$userdata" ] || fail 'userdata partition did not appear'
 persistence_uuid=
+persistence_offset=48
+persistence_size=4
 defer_wireless=
 for bootarg in $(cat /proc/cmdline); do
     case "$bootarg" in
         camellia.persistence=*)
             persistence_uuid=${bootarg#*=}
+            case "$persistence_uuid" in
+                *,*)
+                    persistence_size=${persistence_uuid##*,}
+                    volume_location=${persistence_uuid%,*}
+                    persistence_offset=${volume_location##*,}
+                    persistence_uuid=${volume_location%,*}
+                    ;;
+            esac
             ;;
         camellia.defer-wireless)
             defer_wireless=1
@@ -77,7 +87,8 @@ mount -t squashfs -o ro /dev/nbd2 /run/live/extra ||
 write_layer=/run/live
 if [ -n "$persistence_uuid" ]; then
     state_device=$(/usr/local/sbin/camellia-persistent-loop "$userdata" \
-        "$(cat /sys/class/block/nbd0/size)" "$persistence_uuid") ||
+        "$(cat /sys/class/block/nbd0/size)" "$persistence_uuid" \
+        "$persistence_offset" "$persistence_size") ||
         fail 'cannot attach the Deepin persistence volume'
     state=/run/live/state
     mkdir -p "$state"

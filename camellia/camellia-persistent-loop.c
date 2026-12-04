@@ -15,13 +15,13 @@
 #define STATE_OFFSET (48 * GIB)
 #define STATE_SIZE (4 * GIB)
 
-static int matches_ext4_uuid(int fd, const char *expected)
+static int matches_ext4_uuid(int fd, uint64_t offset, const char *expected)
 {
     unsigned char superblock[1024];
     char uuid[37];
     const unsigned char *id = superblock + 0x68;
 
-    if (pread(fd, superblock, sizeof(superblock), STATE_OFFSET + 1024) !=
+    if (pread(fd, superblock, sizeof(superblock), offset + 1024) !=
             sizeof(superblock) ||
         superblock[0x38] != 0x53 || superblock[0x39] != 0xef)
         return 0;
@@ -33,23 +33,37 @@ static int matches_ext4_uuid(int fd, const char *expected)
     return strcmp(uuid, expected) == 0;
 }
 
-int main(int argc, char **argv)
+static uint64_t parse_positive(const char *value)
 {
-    if (argc != 4)
-        return 1;
-
     char *end;
     errno = 0;
-    uint64_t iso_sectors = strtoull(argv[2], &end, 10);
-    if (errno || end == argv[2] || *end || !iso_sectors ||
-        iso_sectors > STATE_OFFSET / 512)
+    uint64_t result = strtoull(value, &end, 10);
+    if (value[0] < '0' || value[0] > '9' || errno || *end)
+        return 0;
+    return result;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 4 && argc != 6)
+        return 1;
+
+    uint64_t offset_gib = argc == 6 ? parse_positive(argv[4]) : STATE_OFFSET / GIB;
+    uint64_t size_gib = argc == 6 ? parse_positive(argv[5]) : STATE_SIZE / GIB;
+    if (!offset_gib || !size_gib || offset_gib > INT64_MAX / GIB ||
+        size_gib > (INT64_MAX / GIB) - offset_gib)
+        return 1;
+    uint64_t offset = offset_gib * GIB;
+    uint64_t size = size_gib * GIB;
+    uint64_t iso_sectors = parse_positive(argv[2]);
+    if (!iso_sectors || iso_sectors > offset / 512)
         return 1;
 
     int backing = open(argv[1], O_RDWR | O_CLOEXEC);
     uint64_t capacity;
     if (backing < 0 || ioctl(backing, BLKGETSIZE64, &capacity) < 0 ||
-        capacity < STATE_OFFSET + STATE_SIZE ||
-        !matches_ext4_uuid(backing, argv[3])) {
+        capacity < offset + size ||
+        !matches_ext4_uuid(backing, offset, argv[3])) {
         fputs("Deepin persistence volume did not match the configured range and UUID\n",
               stderr);
         return 1;
@@ -69,8 +83,8 @@ int main(int argc, char **argv)
         .fd = backing,
         .block_size = 4096,
         .info = {
-            .lo_offset = STATE_OFFSET,
-            .lo_sizelimit = STATE_SIZE,
+            .lo_offset = offset,
+            .lo_sizelimit = size,
             .lo_flags = LO_FLAGS_DIRECT_IO,
         },
     };
