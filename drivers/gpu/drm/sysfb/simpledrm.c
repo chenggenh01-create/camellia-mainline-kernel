@@ -3,6 +3,9 @@
 #include <linux/aperture.h>
 #include <linux/backlight.h>
 #include <linux/clk.h>
+#include <linux/io.h>
+#include <linux/iopoll.h>
+#include <linux/of_address.h>
 #include <linux/of_clk.h>
 #include <linux/of.h>
 #include <linux/minmax.h>
@@ -624,6 +627,93 @@ static const struct drm_mode_config_funcs simpledrm_mode_config_funcs = {
  * Init / Cleanup
  */
 
+#define CAMELLIA_DSI_START		0x00
+#define CAMELLIA_DSI_INTEN		0x08
+#define CAMELLIA_DSI_INTSTA		0x0c
+#define CAMELLIA_DSI_FRAME_DONE		BIT(4)
+#define CAMELLIA_DSI_MODE		0x14
+#define CAMELLIA_DSI_VSA		0x20
+#define CAMELLIA_DSI_VBP		0x24
+#define CAMELLIA_DSI_VFP		0x28
+#define CAMELLIA_DSI_VACT		0x2c
+
+#define CAMELLIA_DSI_VFP_60HZ		1290
+#define CAMELLIA_DSI_VFP_90HZ		54
+
+static void simpledrm_camellia_restore_refresh(void *data)
+{
+	void __iomem *regs = (void __iomem *)data;
+
+	if (readl(regs + CAMELLIA_DSI_VFP) == CAMELLIA_DSI_VFP_90HZ)
+		writel(CAMELLIA_DSI_VFP_60HZ, regs + CAMELLIA_DSI_VFP);
+}
+
+static void simpledrm_camellia_init_refresh(struct platform_device *pdev,
+					  struct drm_device *dev,
+					  struct drm_display_mode *mode)
+{
+	struct device_node *dsi;
+	struct resource resource;
+	void __iomem *regs;
+	u32 status;
+	int ret;
+
+	if (mode->hdisplay != 1080 || mode->vdisplay != 2400)
+		return;
+
+	dsi = of_parse_phandle(pdev->dev.of_node, "xiaomi,dsi-handoff", 0);
+	if (!dsi)
+		return;
+
+	ret = of_device_is_compatible(dsi, "xiaomi,camellia-dsi-handoff") ?
+		of_address_to_resource(dsi, 0, &resource) : -EINVAL;
+	of_node_put(dsi);
+	if (ret || resource_size(&resource) < CAMELLIA_DSI_VACT + sizeof(u32))
+		return;
+
+	regs = devm_ioremap_resource(&pdev->dev, &resource);
+	if (IS_ERR(regs)) {
+		drm_warn(dev, "could not map the Camellia DSI handoff registers\n");
+		return;
+	}
+
+	/* Only change the known, running LK video mode with no IRQ owner. */
+	if (!(readl(regs + CAMELLIA_DSI_START) & BIT(0)) ||
+	    readl(regs + CAMELLIA_DSI_INTEN) ||
+	    (readl(regs + CAMELLIA_DSI_MODE) & GENMASK(1, 0)) != 1 ||
+	    readl(regs + CAMELLIA_DSI_VSA) != 4 ||
+	    readl(regs + CAMELLIA_DSI_VBP) != 20 ||
+	    readl(regs + CAMELLIA_DSI_VACT) != mode->vdisplay ||
+	    readl(regs + CAMELLIA_DSI_VFP) != CAMELLIA_DSI_VFP_60HZ) {
+		drm_warn(dev, "Camellia DSI timings do not match the 60 Hz handoff\n");
+		return;
+	}
+
+	writel((u32)~CAMELLIA_DSI_FRAME_DONE, regs + CAMELLIA_DSI_INTSTA);
+	ret = readl_poll_timeout(regs + CAMELLIA_DSI_INTSTA, status,
+				 status & CAMELLIA_DSI_FRAME_DONE, 200, 50000);
+	if (ret) {
+		drm_warn(dev, "timed out waiting for a Camellia DSI frame\n");
+		return;
+	}
+
+	writel(CAMELLIA_DSI_VFP_90HZ, regs + CAMELLIA_DSI_VFP);
+	if (readl(regs + CAMELLIA_DSI_VFP) != CAMELLIA_DSI_VFP_90HZ) {
+		writel(CAMELLIA_DSI_VFP_60HZ, regs + CAMELLIA_DSI_VFP);
+		drm_warn(dev, "Camellia 90 Hz timing did not latch\n");
+		return;
+	}
+
+	ret = devm_add_action_or_reset(&pdev->dev,
+					simpledrm_camellia_restore_refresh,
+					(__force void *)regs);
+	if (ret)
+		return;
+
+	mode->clock = DIV_ROUND_CLOSEST(mode->htotal * mode->vtotal * 90, 1000);
+	drm_info(dev, "Camellia DSI handoff switched to 90 Hz\n");
+}
+
 static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 							struct platform_device *pdev)
 {
@@ -852,6 +942,7 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	if (ret)
 		return ERR_PTR(ret);
 
+	simpledrm_camellia_init_refresh(pdev, dev, &sysfb->fb_mode);
 	drm_mode_config_reset(dev);
 
 	return sdev;

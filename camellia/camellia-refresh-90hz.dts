@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc} {
+	camellia_dsi_handoff: dsi@14013000 {
+		compatible = "xiaomi,camellia-dsi-handoff";
+		reg = <0 0x14013000 0 0x1000>;
+	};
+};
+
+&{/chosen/framebuffer@7ba10000} {
+	xiaomi,dsi-handoff = <&camellia_dsi_handoff>;
+};

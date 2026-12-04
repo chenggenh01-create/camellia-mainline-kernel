@@ -3,7 +3,7 @@ set -euo pipefail
 
 workspace=$(dirname "$(realpath "$0")")
 usage() {
-    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight] [--rotation] [--screen-off]\n' "$0" >&2
+    printf 'Usage: %s BASE_DTB OUTPUT_DTB [--keys] [--backlight] [--rotation] [--screen-off] [--90hz]\n' "$0" >&2
     exit 2
 }
 [ "$#" -ge 2 ] || usage
@@ -14,12 +14,14 @@ keys_enabled=false
 backlight_enabled=false
 rotation_enabled=false
 screen_off_enabled=false
+refresh_90hz_enabled=false
 for option in "$@"; do
     case "$option" in
         --keys) keys_enabled=true ;;
         --backlight) backlight_enabled=true ;;
         --rotation) rotation_enabled=true ;;
         --screen-off) screen_off_enabled=true; backlight_enabled=true ;;
+        --90hz) refresh_90hz_enabled=true ;;
         *) usage ;;
     esac
 done
@@ -52,6 +54,10 @@ if "$screen_off_enabled"; then
     dtc -q -@ -I dts -O dtb -o "$scratch/screen-off.dtbo" "$workspace/camellia-screen-off.dts"
     overlays+=("$scratch/screen-off.dtbo")
 fi
+if "$refresh_90hz_enabled"; then
+    dtc -q -@ -I dts -O dtb -o "$scratch/refresh-90hz.dtbo" "$workspace/camellia-refresh-90hz.dts"
+    overlays+=("$scratch/refresh-90hz.dtbo")
+fi
 fdtoverlay -i "$scratch/i2c.dtb" -o "$output" "${overlays[@]}"
 if "$keys_enabled"; then
     keys=/soc/pwrap@10026000/pmic/keys
@@ -73,6 +79,10 @@ if "$rotation_enabled"; then
     sensor=/soc/spi@11012000/accelerometer@0
     test "$(fdtget -t s "$output" "$sensor" compatible)" = invensense,icm40607
     test "$(fdtget -t s "$output" "$sensor" mount-matrix)" = '1 0 0 0 1 0 0 0 1'
+fi
+if "$refresh_90hz_enabled"; then
+    test "$(fdtget -t x "$output" /chosen/framebuffer@7ba10000 xiaomi,dsi-handoff)" = \
+        "$(fdtget -t x "$output" /soc/dsi@14013000 phandle)"
 fi
 fdtput -t s "$output" /chosen bootargs \
     'console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused initramfs_async=0 maxcpus=8 boot=live components=user-setup live-config.username=liveuser live-config.user-default-groups=audio,video,render,input,plugdev,netdev'

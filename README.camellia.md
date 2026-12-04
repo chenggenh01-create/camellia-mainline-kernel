@@ -95,6 +95,11 @@ triggers screen-off after 60 seconds on USB power or battery. Selecting
 Lock Screen from the power menu blanks the display separately from the
 idle setting. A short power-button press wakes the lock screen.
 
+Add `--90hz` to the DTB command to enable the 90 Hz boot mode. The
+simpledrm driver checks the bootloader's DSI timings and changes the
+vertical front porch at a frame boundary. On the tested phone, DSI frame
+completion and Deepin's 1080 × 2400 mode both reported 90 Hz after a reboot.
+
 For Mali-G57 acceleration, build the kernel and modules with
 `camellia_deepin_defconfig`. Add `--keys --rotation --screen-off` to the
 speaker DTB command. The following command prepares the GPU boot DTB and module bundle.
