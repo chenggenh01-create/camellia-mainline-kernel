@@ -35,6 +35,10 @@ def main():
     fcntl.ioctl(fd, WMT_IOCTL_WMT_CFG_NAME, cfg)
     fcntl.ioctl(fd, WMT_IOCTL_SET_STP_MODE, 0x23)   # STP_BTIF_FULL | WMT_FM_COMM << 4
     log("cfg + stp mode set")
+    ready_file = os.environ.get("WMT_READY_FILE")
+    if ready_file:
+        with open(ready_file, "x"):
+            pass
     action = sys.argv[1] if len(sys.argv) > 1 else "serve"
     if action != "serve":
         pid = os.fork()

@@ -5,5 +5,6 @@ subdir-ccflags-y += -Wno-null-pointer-subtraction -Wno-cast-function-type-strict
 subdir-ccflags-y += -I$(src)/common/common_main/include -I$(src)/common/common_main/linux/include -DMTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
 obj-m += btif/common/
 obj-m += common/
+obj-m += bt/hci/
 obj-m += wlan/adaptor/
 obj-m += wlan/core/gen4m/

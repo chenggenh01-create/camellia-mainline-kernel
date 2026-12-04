@@ -38,6 +38,10 @@ if [ -n "$wifi_bundle" ]; then
     cp -a "$wifi_bundle" root/camellia/wifi
     install -m 0755 "$workspace/camellia-wifi-start" root/camellia/wifi/start
     install -m 0644 "$workspace/camellia-wifi.service" root/camellia/
+    install -m 0644 "$workspace/wmtlaunch.py" root/camellia/wifi/wmtlaunch.py
+    if [ -f "$wifi_bundle/btmtk_stp.ko" ]; then
+        install -m 0644 "$workspace/camellia-bt-address.py" root/camellia/wifi/bt-address.py
+    fi
     if [ -d "$wifi_bundle/regdb" ]; then
         install -D -m 0644 "$wifi_bundle/regdb/regulatory.db" root/lib/firmware/regulatory.db
         install -D -m 0644 "$wifi_bundle/regdb/regulatory.db.p7s" root/lib/firmware/regulatory.db.p7s

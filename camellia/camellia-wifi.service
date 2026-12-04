@@ -1,5 +1,5 @@
 [Unit]
-Description=Camellia MT6833 Wi-Fi
+Description=Camellia MT6833 Wi-Fi and Bluetooth
 After=systemd-udevd.service display-manager.service
 
 [Service]

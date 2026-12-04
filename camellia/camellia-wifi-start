@@ -24,17 +24,41 @@ if [ ! -c /dev/stpwmt ]; then
         { echo "Camellia CONSYS did not bind" >&2; exit 1; }
     python3 -u ./wmtload.py soc set adie init
 fi
-WMT_PATCH_SET=1_1 python3 ./wmtlaunch.py serve &
+ready=/run/camellia-wifi/wmt-ready
+rm -f "$ready"
+WMT_PATCH_SET=1_1 WMT_READY_FILE="$ready" python3 ./wmtlaunch.py serve &
 launcher=$!
 trap 'kill "$launcher" 2>/dev/null || true' EXIT
-sleep 1
-kill -0 "$launcher"
-load_module wmt_chrdev_wifi
-load_module wlan_6833_axi
-printf '1\n' > /dev/wmtWifi
-for attempt in $(seq 1 30); do
-    [ -d /sys/class/net/wlan0 ] && break
-    sleep 1
+for attempt in $(seq 1 150); do
+    [ -f "$ready" ] && break
+    kill -0 "$launcher"
+    sleep 0.1
 done
-[ -d /sys/class/net/wlan0 ] || { echo "Camellia wlan0 did not appear" >&2; exit 1; }
+[ -f "$ready" ] || { echo "Camellia WMT launcher did not become ready" >&2; exit 1; }
+
+start_wifi() {
+    load_module wmt_chrdev_wifi && load_module wlan_6833_axi || return 1
+    for attempt in 1 2 3; do
+        if printf '1\n' > /dev/wmtWifi; then
+            for poll in $(seq 1 15); do
+                [ -d /sys/class/net/wlan0 ] && return 0
+                sleep 1
+            done
+        else
+            # Let WMT finish recovering before retrying the radio power-on.
+            sleep 3
+        fi
+    done
+    return 1
+}
+
+start_wifi || echo "Camellia wlan0 did not appear" >&2
+if [ -f ./btmtk_stp.ko ] && [ ! -d /sys/module/btmtk_stp ]; then
+    if factory_address=$(python3 ./bt-address.py); then
+        insmod ./btmtk_stp.ko "bdaddr=$factory_address" ||
+            echo "Camellia Bluetooth driver failed to load" >&2
+    else
+        echo "Camellia Bluetooth factory address is unavailable" >&2
+    fi
+fi
 wait "$launcher"
