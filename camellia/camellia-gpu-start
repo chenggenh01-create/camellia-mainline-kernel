@@ -22,7 +22,10 @@ load_module gpu_sched gpu-sched
 load_module panfrost panfrost
 
 for device in /sys/bus/platform/devices/13000000.gpu/drm/renderD*; do
-    [ -e "$device" ] && exit 0
+    if [ -e "$device" ]; then
+        install -m 0644 20-camellia-gpu-modesetting.conf /etc/X11/xorg.conf.d/20-camellia-modesetting.conf
+        exit 0
+    fi
 done
 printf '%s\n' 'Panfrost did not create a render node' >&2
 exit 1

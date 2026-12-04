@@ -9,6 +9,7 @@ keys_build=${6:-}
 rotation=${7:-}
 screen_power=${8:-}
 gpu_bundle=${9:-}
+live_apps=${10:-}
 if [ -n "$gpu_bundle" ]; then
     gpu_bundle=$(realpath "$gpu_bundle")
 fi
@@ -85,9 +86,16 @@ if [ -n "$gpu_bundle" ]; then
     install -m 0755 "$workspace/camellia-gpu-start" root/camellia/gpu/start
     install -m 0644 "$workspace/"{camellia-gpu.service,20-camellia-gpu-modesetting.conf} root/camellia/
 fi
+if [ "$live_apps" = live-apps ]; then
+    install -m 0755 "$workspace/85camellia-desktop-shortcuts" root/camellia/
+    install -m 0644 "$workspace/"{camellia-deepin.list,99camellia-live-apt.conf} root/camellia/
+fi
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-direct-iso \
     "$workspace/camellia-direct-iso.c"
+aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
+    -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-persistent-loop \
+    "$workspace/camellia-persistent-loop.c"
 aarch64-linux-gnu-gcc -Os -ffreestanding -fno-stack-protector -static -nostdlib -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-ovl-opaque \
     "$workspace/camellia-ovl-opaque.c"

@@ -28,6 +28,24 @@ for attempt in $(seq 1 25); do
     sleep 1
 done
 [ -n "$userdata" ] || fail 'userdata partition did not appear'
+persistence_uuid=
+defer_wireless=
+for bootarg in $(cat /proc/cmdline); do
+    case "$bootarg" in
+        camellia.persistence=*)
+            persistence_uuid=${bootarg#*=}
+            ;;
+        camellia.defer-wireless)
+            defer_wireless=1
+            ;;
+    esac
+done
+if [ -n "$persistence_uuid" ]; then
+    ufs=/sys/bus/platform/devices/11270000.ufs
+    # Keep the UFS link active while it serves both the ISO and the writable root.
+    printf 'on\n' > "$ufs/power/control" || fail 'cannot keep UFS runtime power active'
+    printf '0\n' > "$ufs/clkgate_enable" || fail 'cannot disable UFS clock gating'
+fi
 printf '[Deepin] Mounting Live media from %s\n' "$userdata"
 start_reader() {
     nbd=$1
@@ -56,7 +74,41 @@ mount -t squashfs -o ro /dev/nbd1 /run/live/base ||
     fail 'cannot mount the Deepin system image'
 mount -t squashfs -o ro /dev/nbd2 /run/live/extra ||
     fail 'cannot mount the Deepin supplementary image'
-mount -t overlay -o lowerdir=/run/live/extra:/run/live/base,upperdir=/run/live/upper,workdir=/run/live/work \
+write_layer=/run/live
+if [ -n "$persistence_uuid" ]; then
+    state_device=$(/usr/local/sbin/camellia-persistent-loop "$userdata" \
+        "$(cat /sys/class/block/nbd0/size)" "$persistence_uuid") ||
+        fail 'cannot attach the Deepin persistence volume'
+    state=/run/live/state
+    mkdir -p "$state"
+    mount -t ext4 -o noatime "$state_device" "$state" ||
+        fail 'cannot mount the Deepin persistence volume'
+    [ -d "$state/upper" ] && [ -d "$state/work" ] ||
+        fail 'Deepin persistence directories are missing'
+    if [ -e "$state/.boot-in-progress" ]; then
+        printf '[Deepin] Previous persistent boot did not finish. Starting the desktop with a temporary write layer.\n' >/dev/console
+        umount "$state" || fail 'cannot release the Deepin persistence volume'
+    else
+        touch "$state/.boot-in-progress" && sync -f "$state" ||
+            fail 'cannot record the persistent boot attempt'
+        write_layer=$state
+        mkdir -p /run/systemd/system/multi-user.target.wants || fail 'cannot stage the boot check'
+        cat >/run/systemd/system/camellia-persistence-ready.service <<'EOF'
+[Unit]
+Description=Confirm that the Camellia persistent desktop has started
+ConditionPathIsMountPoint=/run/live/state
+RequiresMountsFor=/run/live/state
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -ec 'sleep 105; /usr/bin/pgrep -x dde-shell >/dev/null; rm -f /run/live/state/.boot-in-progress; sync -f /run/live/state'
+ExecStop=:/bin/sh -ec 'if [ "$(/usr/bin/systemctl is-system-running 2>/dev/null)" = stopping ]; then rm -f /run/live/state/.boot-in-progress; sync -f /run/live/state; fi'
+EOF
+        ln -s ../camellia-persistence-ready.service /run/systemd/system/multi-user.target.wants/ ||
+            fail 'cannot enable the persistent boot check'
+    fi
+fi
+mount -t overlay -o "lowerdir=/run/live/extra:/run/live/base,upperdir=$write_layer/upper,workdir=$write_layer/work" \
     overlay /newroot || fail 'cannot create the writable Live root'
 [ -x /newroot/usr/lib/systemd/systemd ] || fail 'Deepin systemd is missing'
 
@@ -109,6 +161,14 @@ if [ -d /camellia/wifi ]; then
         printf '[Deepin] Could not stage the Camellia Wi-Fi service\n' >/dev/console
     fi
 fi
+if [ -n "$defer_wireless" ] && [ "$write_layer" = /run/live/state ]; then
+    mkdir -p /run/systemd/system/camellia-wifi.service.d || fail 'cannot stage deferred wireless startup'
+    cat >/run/systemd/system/camellia-wifi.service.d/boot-test.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/bin/sh -ec 'sleep 60; exec /run/camellia-wifi/start'
+EOF
+fi
 if [ -d /camellia/power ]; then
     if mkdir -p /newroot/etc/systemd/system/graphical.target.wants &&
         cp -a /camellia/power /run/camellia-power &&
@@ -119,17 +179,25 @@ if [ -d /camellia/power ]; then
         printf '[Deepin] Could not stage the Camellia power service\n' >/dev/console
     fi
 fi
-if [ -d /camellia/gpu ]; then
-    units=/newroot/etc/systemd/system
+if [ -d /camellia/gpu ] && { [ -z "$persistence_uuid" ] || [ "$write_layer" = /run/live/state ]; }; then
+    units=/run/systemd/system
     if mkdir -p "$units/graphical.target.wants" &&
         cp -a /camellia/gpu /run/camellia-gpu &&
+        cp /camellia/20-camellia-gpu-modesetting.conf /run/camellia-gpu/ &&
         cp /camellia/camellia-gpu.service "$units/" &&
-        ln -sf ../camellia-gpu.service "$units/graphical.target.wants/camellia-gpu.service" &&
-        cp /camellia/20-camellia-gpu-modesetting.conf /newroot/etc/X11/xorg.conf.d/20-camellia-modesetting.conf; then
+        ln -sf ../camellia-gpu.service "$units/graphical.target.wants/camellia-gpu.service"; then
         printf '[Deepin] Camellia GPU service staged\n'
     else
         printf '[Deepin] Could not stage GPU service\n' >/dev/console
     fi
+fi
+if [ -f /camellia/camellia-deepin.list ]; then
+    mkdir -p /newroot/etc/apt/sources.list.d /newroot/etc/apt/apt.conf.d /newroot/etc/X11/Xsession.d
+    cp /camellia/camellia-deepin.list /newroot/etc/apt/sources.list.d/ &&
+        cp /camellia/99camellia-live-apt.conf /newroot/etc/apt/apt.conf.d/99camellia-live &&
+        cp /camellia/85camellia-desktop-shortcuts /newroot/etc/X11/Xsession.d/ &&
+        rm -f /newroot/var/lib/man-db/auto-update ||
+        printf '[Deepin] Could not stage Live package installation settings\n' >/dev/console
 fi
 if [ -d /camellia/speaker ]; then
     ucm=/newroot/usr/share/alsa/ucm2/conf.d/mt6833_mt6359

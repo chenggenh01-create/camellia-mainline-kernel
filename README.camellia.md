@@ -120,6 +120,19 @@ Panfrost scales the GPU between 390, 596 and 700 MHz using the
 reference during PLL rate changes. On the tested phone, sustained OpenGL
 rendering raised the GPU to 700 MHz and it returned to 390 MHz at idle.
 
+For a persistent Live root, apply `camellia/camellia-persistent-ufs.dts`
+as an overlay to the boot DTB before preparing the GPU bundle. Pass
+`camellia.persistence=<UUID>` in the boot arguments. The UUID must match
+the existing 4 GiB ext4 volume at the 48 GiB offset inside `userdata`.
+The volume must contain `upper` and `work` directories. The initramfs
+checks the partition capacity, ISO size and volume UUID before mounting
+it. If the preceding persistent boot did not complete, the next boot
+uses a temporary write layer. The `.boot-in-progress` marker in the
+persistence volume must be cleared before retrying a failed boot.
+Add `camellia.defer-wireless` to start wireless 60 seconds after the
+service starts. Pass `live-apps` as the tenth archive argument to include
+the Deepin package source and create desktop shortcuts for system apps.
+
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
 [Dodaskot/a22x-mainline at 1348376](https://github.com/Dodaskot/a22x-mainline/tree/134837651f2c4b2ae2206c354cb3ae3dcc5c1cfb),
