@@ -187,6 +187,14 @@ if [ -d /camellia/gpu ] && { [ -z "$persistence_uuid" ] || [ "$write_layer" = /r
         cp /camellia/camellia-gpu.service "$units/" &&
         ln -sf ../camellia-gpu.service "$units/graphical.target.wants/camellia-gpu.service"; then
         printf '[Deepin] Camellia GPU service staged\n'
+        if [ "$write_layer" = /run/live/state ]; then
+            mkdir -p "$units/camellia-gpu.service.d" || fail 'cannot stage delayed GPU startup'
+            cat >"$units/camellia-gpu.service.d/delay.conf" <<'EOF'
+[Service]
+ExecStartPre=/bin/sleep 50
+TimeoutStartSec=70
+EOF
+        fi
     else
         printf '[Deepin] Could not stage GPU service\n' >/dev/console
     fi

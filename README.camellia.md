@@ -132,6 +132,9 @@ persistence volume must be cleared before retrying a failed boot.
 Add `camellia.defer-wireless` to start wireless 60 seconds after the
 service starts. Pass `live-apps` as the tenth archive argument to include
 the Deepin package source and create desktop shortcuts for system apps.
+With persistence and the GPU bundle enabled, GPU initialization waits 50
+seconds before LightDM starts. This gives other boot services time to settle
+while still enabling Xorg glamor for the first desktop session.
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
