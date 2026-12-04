@@ -1021,11 +1021,11 @@ static const struct mtk_mux top_muxes[] = {
 		CLK_CFG_4_CLR, 16, 2,
 		23, CLK_CFG_UPDATE,
 		TOP_MUX_MFG_REF_SHIFT),
-	MUX_CLR_SET_UPD(CLK_TOP_MFG_PLL_SEL, "mfg_pll_sel",
+	GATE_CLR_SET_UPD_FLAGS(CLK_TOP_MFG_PLL_SEL, "mfg_pll_sel",
 		mfg_pll_parents, CLK_CFG_4, CLK_CFG_4_SET,
-		CLK_CFG_4_CLR, 18, 1,
-		INV_OFS,
-		INV_BIT),
+		CLK_CFG_4_CLR, 18, 1, 0, INV_OFS, INV_BIT,
+		CLK_SET_RATE_PARENT | CLK_SET_RATE_NO_REPARENT,
+		mtk_mux_clr_set_upd_ops),
 	MUX_GATE_CLR_SET_UPD(CLK_TOP_CAMTG_SEL, "camtg_sel",
 		camtg_parents, CLK_CFG_4, CLK_CFG_4_SET,
 		CLK_CFG_4_CLR, 24, 3,
@@ -1331,6 +1331,67 @@ static const struct mtk_composite top_composites[] = {
 		16),
 };
 
+struct mt6833_mfg_notifier {
+	struct notifier_block nb;
+	struct clk_hw *mux;
+	u8 saved_parent;
+};
+
+static int mt6833_mfg_pll_rate_change(struct notifier_block *nb,
+				      unsigned long event, void *data)
+{
+	struct mt6833_mfg_notifier *mfg = container_of(nb, typeof(*mfg), nb);
+	const struct clk_ops *ops = &mtk_mux_clr_set_upd_ops;
+	int ret = 0;
+
+	switch (event) {
+	case PRE_RATE_CHANGE:
+		mfg->saved_parent = ops->get_parent(mfg->mux);
+		/* Park on the reference clock while MFGPLL changes rate. */
+		ret = ops->set_parent(mfg->mux, 0);
+		break;
+	case POST_RATE_CHANGE:
+	case ABORT_RATE_CHANGE:
+		ret = ops->set_parent(mfg->mux, mfg->saved_parent);
+		break;
+	}
+
+	return notifier_from_errno(ret);
+}
+
+static void mt6833_put_mfg_clock(void *clock)
+{
+	clk_put(clock);
+}
+
+static int mt6833_register_mfg_notifier(struct device *dev, struct clk *mux)
+{
+	struct mt6833_mfg_notifier *mfg;
+	struct clk *pll_output;
+	struct clk_hw *pll_output_hw;
+	int ret;
+
+	pll_output_hw = clk_hw_get_parent_by_index(__clk_get_hw(mux), 1);
+	if (!pll_output_hw)
+		return -EINVAL;
+
+	pll_output = clk_hw_get_clk(pll_output_hw, NULL);
+	if (IS_ERR(pll_output))
+		return PTR_ERR(pll_output);
+
+	ret = devm_add_action_or_reset(dev, mt6833_put_mfg_clock, pll_output);
+	if (ret)
+		return ret;
+
+	mfg = devm_kzalloc(dev, sizeof(*mfg), GFP_KERNEL);
+	if (!mfg)
+		return -ENOMEM;
+
+	mfg->mux = __clk_get_hw(mux);
+	mfg->nb.notifier_call = mt6833_mfg_pll_rate_change;
+	return devm_clk_notifier_register(dev, pll_output, &mfg->nb);
+}
+
 static const struct mtk_clk_desc topckgen_desc = {
 	.fixed_clks = top_fixed_clks,
 	.num_fixed_clks = ARRAY_SIZE(top_fixed_clks),
@@ -1341,6 +1402,8 @@ static const struct mtk_clk_desc topckgen_desc = {
 	.composite_clks = top_composites,
 	.num_composite_clks = ARRAY_SIZE(top_composites),
 	.clk_lock = &mt6833_topckgen_lock,
+	.clk_notifier_func = mt6833_register_mfg_notifier,
+	.mfg_clk_idx = CLK_TOP_MFG_PLL_SEL,
 };
 
 static const struct of_device_id of_match_clk_mt6833_topckgen[] = {

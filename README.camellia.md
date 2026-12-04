@@ -110,7 +110,10 @@ Pass the GPU bundle as the ninth argument to
 `camellia-gpu.dtb` for the boot image. The Live service applies the GPU
 overlay after loading the PMIC regulator driver. Xorg enables glamor with
 Mesa Panfrost. Direct OpenGL acceleration was verified on the phone.
-The GPU currently runs at a fixed 218.4 MHz.
+Panfrost scales the GPU between 390, 596 and 700 MHz using the
+`simple_ondemand` governor. The MFG clock switches to the 218.4 MHz
+reference during PLL rate changes. On the tested phone, sustained OpenGL
+rendering raised the GPU to 700 MHz and it returned to 390 MHz at idle.
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on

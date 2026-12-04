@@ -7,6 +7,9 @@
 	};
 
 	ldo_vsram_md {
+		/* Keep VSRAM within 200 mV of the VGPU operating points. */
+		regulator-min-microvolt = <850000>;
+		regulator-max-microvolt = <850000>;
 		regulator-always-on;
 	};
 };

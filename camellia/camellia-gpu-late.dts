@@ -44,6 +44,25 @@
 };
 
 &{/soc} {
+	gpu_opp_table: opp-table-gpu {
+		compatible = "operating-points-v2";
+
+		opp-390000000 {
+			opp-hz = /bits/ 64 <390000000>;
+			opp-microvolt = <650000>;
+		};
+
+		opp-596000000 {
+			opp-hz = /bits/ 64 <596000000>;
+			opp-microvolt = <656250>;
+		};
+
+		opp-700000000 {
+			opp-hz = /bits/ 64 <700000000>;
+			opp-microvolt = <675000>;
+		};
+	};
+
 	gpu_infrapdn: syscon@10215000 {
 		compatible = "mediatek,mt6833-infracfg-pdn", "syscon";
 		reg = <0 0x10215000 0 0x1000>;
@@ -68,7 +87,8 @@
 		assigned-clocks = <&speaker_topckgen CLK_TOP_MFG_REF_SEL>,
 				  <&speaker_topckgen CLK_TOP_MFG_PLL_SEL>;
 		assigned-clock-parents = <&speaker_topckgen CLK_TOP_MAINPLL_D5_D2>,
-					 <&speaker_topckgen CLK_TOP_MFG_REF_SEL>;
+					 <&speaker_topckgen CLK_TOP_MFGPLL>;
+		operating-points-v2 = <&gpu_opp_table>;
 		mali-supply = <&camellia_gpu_supply>;
 		power-domains = <&gpu_spm MT6833_POWER_DOMAIN_MFG2>,
 				<&gpu_spm MT6833_POWER_DOMAIN_MFG3>;

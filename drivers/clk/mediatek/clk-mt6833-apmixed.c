@@ -59,6 +59,16 @@
 			_tuner_en_reg, _tuner_en_bit, _pcw_reg,		\
 			_pcw_shift, _pcwbits, NULL)			\
 
+/* MFGPLL uses a /4 post-divider through 950 MHz. */
+static const struct mtk_pll_div_table mfgpll_div_table[] = {
+	{ 0, 3800 * MHZ },
+	{ 1, 1900 * MHZ },
+	{ 2,  950 * MHZ },
+	{ 3,  375 * MHZ },
+	{ 4,  187500000 },
+	{ }
+};
+
 static const struct mtk_pll_data plls[] = {
 	PLL(CLK_APMIXED_ARMPLL_LL, "armpll_ll", 0x0208,
 		0x0208, 0x00000001,
@@ -123,13 +133,13 @@ static const struct mtk_pll_data plls[] = {
 		0x0374, 24,
 		0, 0, 0,
 		0x0374, 0, 22),
-	PLL(CLK_APMIXED_MFGPLL, "mfgpll", 0x0268,
+	PLL_B(CLK_APMIXED_MFGPLL, "mfgpll", 0x0268,
 		0x0268, 0x00000001,
 		0x0274,
 		0, BIT(0),
 		0x026c, 24,
 		0, 0, 0,
-		0x026c, 0, 22),
+		0x026c, 0, 22, mfgpll_div_table),
 	PLL(CLK_APMIXED_TVDPLL, "tvdpll", 0x0380,
 		0x0380, 0x00000001,
 		0x038c,
