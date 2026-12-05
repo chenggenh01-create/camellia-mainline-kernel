@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+moddir="/usr/local/lib/camellia-camera/$(uname -r)"
+test -d /proc/device-tree/soc/camera-receiver@1a004000
+for module in mc videodev videobuf2-common videobuf2-memops videobuf2-v4l2 \
+    videobuf2-vmalloc camellia-receiver-probe camellia-camera-probe camellia-camera-video
+do
+    name=$(printf '%s' "$module" | tr - _)
+    if [ ! -d "/sys/module/$name" ]; then
+        insmod "$moddir/$module.ko"
+    fi
+done
+
+for entry in /sys/class/video4linux/video*; do
+    if [ -r "$entry/name" ] && [ "$(cat "$entry/name")" = "Camellia Rear Camera" ]; then
+        node="/dev/${entry##*/}"
+        chgrp video "$node"
+        chmod 0660 "$node"
+        ln -sfn "${entry##*/}" /dev/camellia-rear-camera
+        exit 0
+    fi
+done
+exit 1

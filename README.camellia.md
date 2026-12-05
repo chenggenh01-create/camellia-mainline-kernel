@@ -68,6 +68,30 @@ app requires GTK 3 and `python3-gi`. The `live-apps` archive option adds a
 desktop shortcut. Both LED channels default to off and the desktop switch
 was verified on the phone.
 
+### Rear camera on Deepin
+
+The QTech OV48B rear main camera sends RAW10 from SENINF3 through camera
+mux 6 to CAMSV4. The V4L2 driver exposes 1000×750 YUYV video and the
+Camera app provides a preview and saves JPEG photos. The front camera
+has not been tested.
+
+After building the kernel and modules, run the camera build script with
+the prepared Deepin boot DTB compiled with symbols. It needs the PMIC
+VCAMIO regulator, the I²C and clock labels from the Deepin overlays, and
+the simple framebuffer node. The receiver overlay gives simpledrm a
+reference to the MMSYS clocks shared with the camera so the physical
+display can continue scanning out when the camera goes idle.
+
+```sh
+bash camellia/camera/build-camera.sh "$build" "$boot_dtb" "$build/camera"
+```
+
+Package the boot image with `$build/camera/camellia-camera.dtb` and the
+matching kernel. Copy the `$build/camera` directory onto Deepin and run
+`sudo sh install-camera.sh` from that directory. The service loads the
+modules at boot and creates `/dev/camellia-rear-camera` for members of
+the `video` group. The app requires GTK 3, `python3-gi` and FFmpeg.
+
 For speaker support, pass the kernel build directory as the fifth argument
 to the archive script. It includes the three speaker modules and the ALSA
 UCM profile. Build the speaker DTB from the power4 device tree:

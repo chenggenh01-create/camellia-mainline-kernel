@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/mediatek,mt6833-clk.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/mediatek,mt6833-pinfunc.h>
+
+&wifi_pinctrl {
+	camera_i2c2_pins: camera-i2c2-pins {
+		pins {
+			pinmux = <PINMUX_GPIO101__FUNC_SCL2 PINMUX_GPIO102__FUNC_SDA2>;
+		};
+	};
+
+	camera_i2c7_pins: camera-i2c7-pins {
+		pins {
+			pinmux = <PINMUX_GPIO111__FUNC_SCL7 PINMUX_GPIO112__FUNC_SDA7>;
+		};
+	};
+
+	camera_mclk_pins: camera-mclk-pins {
+		pins {
+			pinmux = <PINMUX_GPIO50__FUNC_CMMCLK1>;
+			drive-strength = <6>;
+		};
+	};
+};
+
+&{/soc} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	camera_i2c_ws: clock-controller@11d23000 {
+		compatible = "mediatek,mt6833-imp-iic-wrap-ws", "syscon";
+		reg = <0 0x11d23000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	camera_i2c2: i2c@11d21000 {
+		compatible = "mediatek,mt8192-i2c";
+		reg = <0 0x11d21000 0 0x1000>, <0 0x10217180 0 0x80>;
+		interrupts = <0 114 4>;
+		clocks = <&camera_i2c_ws CLK_IMPWS_AP_CLOCK_RO_I2C2>,
+			 <&wifi_infra CLK_IFRAO_AP_DMA>;
+		clock-names = "main", "dma";
+		clock-div = <5>;
+		clock-frequency = <100000>;
+		mediatek,use-push-pull;
+		pinctrl-names = "default";
+		pinctrl-0 = <&camera_i2c2_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	camera_i2c7: i2c@11e02000 {
+		compatible = "mediatek,mt8192-i2c";
+		reg = <0 0x11e02000 0 0x1000>, <0 0x10217600 0 0x80>;
+		interrupts = <0 119 4>;
+		clocks = <&i2c_w CLK_IMPW_AP_CLOCK_RO_I2C7>,
+			 <&wifi_infra CLK_IFRAO_AP_DMA>;
+		clock-names = "main", "dma";
+		clock-div = <5>;
+		clock-frequency = <100000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&camera_i2c7_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	camera-probe {
+		compatible = "xiaomi,camellia-camera-probe";
+		pinctrl-names = "default";
+		pinctrl-0 = <&camera_mclk_pins>;
+		clocks = <&speaker_topckgen CLK_TOP_CAMTG2_SEL>,
+			 <&speaker_topckgen CLK_TOP_TCK_26M_MX9>;
+		clock-names = "mclk", "ref";
+		reset-gpios = <&wifi_pinctrl 56 GPIO_ACTIVE_LOW>;
+		dovdd-supply = <&camera_vcamio>;
+		camera-i2c = <&camera_i2c2>;
+		ldo-i2c = <&camera_i2c7>;
+	};
+};

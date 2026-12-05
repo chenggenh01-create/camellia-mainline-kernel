@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/mediatek,mt6833-clk.h>
+#include <dt-bindings/power/mediatek,mt6833-power.h>
+#include <dt-bindings/memory/mtk-memory-port.h>
+
+&{/chosen/framebuffer@7ba10000} {
+	/* The LK scanout and the camera share these MMSYS clocks. */
+	clocks = <&camera_mm_clocks CLK_MM_SMI_INFRA>,
+		 <&camera_mm_clocks CLK_MM_SMI_COMMON>,
+		 <&camera_mm_clocks CLK_MM_SMI_GALS>,
+		 <&camera_mm_clocks CLK_MM_SMI_IOMMU>,
+		 <&camera_mm_clocks CLK_MM_DSI0>,
+		 <&camera_mm_clocks CLK_MM_DSI0_DSI_CK_DOMAIN>;
+};
+
+&{/soc/syscon@10006000} {
+	camera_spm: camera-power-controller {
+		compatible = "mediatek,mt6833-power-controller";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		#power-domain-cells = <1>;
+		mediatek,infracfg = <&wifi_infra>;
+
+		power-domain@6 {
+			reg = <MT6833_POWER_DOMAIN_CAM>;
+			clocks = <&speaker_topckgen CLK_TOP_CAM_SEL>,
+				 <&camera_clocks CLK_CAM_M_LARB13>,
+				 <&camera_clocks CLK_CAM_M_LARB14>,
+				 <&camera_clocks CLK_CAM_M_CCU_GALS>,
+				 <&camera_clocks CLK_CAM_M_CAM2MM_GALS>;
+			clock-names = "cam", "cam-larb13", "cam-larb14",
+				      "cam-ccu-gals", "cam-to-mm-gals";
+			#power-domain-cells = <0>;
+		};
+	};
+};
+
+&{/soc} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	camera_clocks: clock-controller@1a000000 {
+		compatible = "mediatek,mt6833-camsys-main", "syscon";
+		reg = <0 0x1a000000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	camera_mm_clocks: clock-controller@14000000 {
+		compatible = "mediatek,mt6833-mmsys", "syscon";
+		reg = <0 0x14000000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	camera_smi: smi@14002000 {
+		compatible = "mediatek,mt6833-smi-common";
+		reg = <0 0x14002000 0 0x1000>;
+		clocks = <&camera_mm_clocks CLK_MM_SMI_INFRA>,
+			 <&camera_mm_clocks CLK_MM_SMI_COMMON>,
+			 <&camera_mm_clocks CLK_MM_SMI_GALS>,
+			 <&camera_mm_clocks CLK_MM_SMI_GALS>;
+		clock-names = "apb", "smi", "gals0", "gals1";
+	};
+
+	camera_larb: larb@1a001000 {
+		compatible = "mediatek,mt8192-smi-larb";
+		reg = <0 0x1a001000 0 0x1000>;
+		power-domains = <&camera_spm MT6833_POWER_DOMAIN_CAM>;
+		clocks = <&camera_clocks CLK_CAM_M_LARB13>,
+			 <&camera_clocks CLK_CAM_M_LARB13>;
+		clock-names = "apb", "smi";
+		mediatek,larb-id = <13>;
+		mediatek,smi = <&camera_smi>;
+	};
+
+	camera_m4u: iommu@14016000 {
+		compatible = "mediatek,mt6833-m4u";
+		reg = <0 0x14016000 0 0x1000>;
+		interrupts = <0 271 4>;
+		clocks = <&camera_mm_clocks CLK_MM_SMI_IOMMU>;
+		clock-names = "bclk";
+		mediatek,larbs = <&camera_larb>;
+		#iommu-cells = <1>;
+	};
+
+	camera-receiver@1a004000 {
+		compatible = "xiaomi,camellia-camera-receiver-probe";
+		reg = <0 0x1a004000 0 0x6000>,
+		      <0 0x11c80000 0 0x8000>,
+		      <0 0x1a092000 0 0x6000>;
+		reg-names = "seninf", "mipi-rx", "camsv";
+		iommus = <&camera_m4u MTK_M4U_ID(13, 6)>;
+		power-domains = <&camera_spm MT6833_POWER_DOMAIN_CAM>;
+		clocks = <&camera_clocks CLK_CAM_M_SENINF>,
+			 <&speaker_topckgen CLK_TOP_SENINF_SEL>,
+			 <&speaker_topckgen CLK_TOP_SENINF1_SEL>,
+			 <&speaker_topckgen CLK_TOP_SENINF2_SEL>,
+			 <&camera_clocks CLK_CAM_M_CAMSV1>;
+		clock-names = "seninf", "seninf0-top", "seninf1-top", "seninf2-top", "camsv";
+	};
+};

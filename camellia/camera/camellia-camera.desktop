@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+Name[zh_CN]=相机
+Comment=Preview and take photos with the rear camera
+Comment[zh_CN]=使用后置相机预览和拍照
+Exec=/usr/local/bin/camellia-camera
+Icon=camera-photo
+Terminal=false
+Categories=AudioVideo;Video;
+StartupNotify=true

@@ -1,0 +1,3 @@
+obj-m := camellia-camera-probe.o
+obj-m += camellia-receiver-probe.o
+obj-m += camellia-camera-video.o

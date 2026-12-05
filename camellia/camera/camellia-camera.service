@@ -1,0 +1,12 @@
+[Unit]
+Description=Camellia rear camera
+After=systemd-udevd.service
+ConditionPathExists=/proc/device-tree/soc/camera-receiver@1a004000
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/camellia-camera-load
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
