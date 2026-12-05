@@ -2348,8 +2348,6 @@ int mtk_p2p_cfg80211_remain_on_channel(struct wiphy *wiphy,
 {
 	int32_t i4Rslt = -EINVAL;
 	struct GLUE_INFO *prGlueInfo = (struct GLUE_INFO *) NULL;
-	struct GL_P2P_DEV_INFO *prGlueP2pDevInfo =
-		(struct GL_P2P_DEV_INFO *) NULL;
 	struct MSG_P2P_CHNL_REQUEST *prMsgChnlReq =
 		(struct MSG_P2P_CHNL_REQUEST *) NULL;
 
@@ -2363,10 +2361,6 @@ int mtk_p2p_cfg80211_remain_on_channel(struct wiphy *wiphy,
 		}
 
 		P2P_WIPHY_PRIV(wiphy, prGlueInfo);
-
-		prGlueP2pDevInfo = prGlueInfo->prP2PDevInfo;
-
-		*cookie = prGlueP2pDevInfo->u8Cookie++;
 
 		prMsgChnlReq = cnmMemAlloc(prGlueInfo->prAdapter,
 			RAM_TYPE_MSG, sizeof(struct MSG_P2P_CHNL_REQUEST));
@@ -2501,8 +2495,6 @@ int _mtk_p2p_cfg80211_mgmt_tx(struct wiphy *wiphy,
 				break;
 			}
 		}
-
-		*cookie = prGlueInfo->prP2PDevInfo->u8Cookie++;
 
 		prMsgTxReq = cnmMemAlloc(prGlueInfo->prAdapter,
 				RAM_TYPE_MSG,

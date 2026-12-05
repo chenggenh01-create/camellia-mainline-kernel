@@ -1595,6 +1595,8 @@ kalP2PGOStationUpdate(IN struct GLUE_INFO *prGlueInfo,
 {
 	struct GL_P2P_INFO *prP2pGlueInfo = (struct GL_P2P_INFO *) NULL;
 
+	struct wireless_dev *wdev;
+
 	do {
 		if ((prGlueInfo == NULL) || (prCliStaRec == NULL)
 			|| (ucRoleIndex >= 2))
@@ -1608,6 +1610,7 @@ kalP2PGOStationUpdate(IN struct GLUE_INFO *prGlueInfo,
 			break;
 		}
 
+		wdev = prP2pGlueInfo->aprRoleHandler->ieee80211_ptr;
 		if (fgIsNew) {
 			struct station_info rStationInfo;
 
@@ -1626,8 +1629,7 @@ kalP2PGOStationUpdate(IN struct GLUE_INFO *prGlueInfo,
 			rStationInfo.assoc_req_ies_len =
 				prCliStaRec->u2AssocReqIeLen;
 
-			cfg80211_new_sta(prP2pGlueInfo->aprRoleHandler,
-				/* struct net_device * dev, */
+			cfg80211_new_sta(wdev,
 				prCliStaRec->aucMacAddr,
 				&rStationInfo, GFP_KERNEL);
 		} else {
@@ -1640,8 +1642,7 @@ kalP2PGOStationUpdate(IN struct GLUE_INFO *prGlueInfo,
 				if (prCliStaRec->fgIsConnected == FALSE)
 					break;
 				prCliStaRec->fgIsConnected = FALSE;
-				cfg80211_del_sta(prP2pGlueInfo->aprRoleHandler,
-					/* struct net_device * dev, */
+				cfg80211_del_sta(wdev,
 					prCliStaRec->aucMacAddr, GFP_KERNEL);
 			}
 #if CFG_TC10_FEATURE

@@ -200,7 +200,7 @@ static bool mtk_gpueb_mbox_last_tx_done(struct mbox_chan *chan)
 	return !(readl(ch->ebm->mbox_ctl + GPUEB_MBOX_CTL_TX_STS) & BIT(ch->num));
 }
 
-const struct mbox_chan_ops mtk_gpueb_mbox_ops = {
+static const struct mbox_chan_ops mtk_gpueb_mbox_ops = {
 	.send_data = mtk_gpueb_mbox_send_data,
 	.startup = mtk_gpueb_mbox_startup,
 	.shutdown = mtk_gpueb_mbox_shutdown,
@@ -213,7 +213,7 @@ static int mtk_gpueb_mbox_probe(struct platform_device *pdev)
 	struct mtk_gpueb_mbox *ebm;
 	unsigned int i;
 
-	ebm = devm_kzalloc(&pdev->dev, sizeof(*ebm), GFP_KERNEL);
+	ebm = devm_kzalloc_obj(&pdev->dev, *ebm);
 	if (!ebm)
 		return -ENOMEM;
 
@@ -240,13 +240,12 @@ static int mtk_gpueb_mbox_probe(struct platform_device *pdev)
 			ebm->dev, PTR_ERR(ebm->mbox_ctl),
 			"Couldn't map mailbox control registers\n");
 
-	ebm->ch = devm_kmalloc_array(ebm->dev, ebm->v->num_channels,
-				     sizeof(*ebm->ch), GFP_KERNEL);
+	ebm->ch = devm_kmalloc_objs(ebm->dev, *ebm->ch, ebm->v->num_channels);
 	if (!ebm->ch)
 		return -ENOMEM;
 
-	ebm->mbox.chans = devm_kcalloc(ebm->dev, ebm->v->num_channels,
-				       sizeof(struct mbox_chan), GFP_KERNEL);
+	ebm->mbox.chans = devm_kzalloc_objs(ebm->dev, struct mbox_chan,
+					    ebm->v->num_channels);
 	if (!ebm->mbox.chans)
 		return -ENOMEM;
 

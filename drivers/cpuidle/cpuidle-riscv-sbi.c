@@ -18,6 +18,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/slab.h>
+#include <linux/string.h>
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
@@ -244,7 +245,7 @@ static int sbi_cpuidle_dt_init_states(struct device *dev,
 	if (!cpu_node)
 		return -ENODEV;
 
-	states = devm_kcalloc(dev, state_count, sizeof(*states), GFP_KERNEL);
+	states = devm_kzalloc_objs(dev, *states, state_count);
 	if (!states)
 		return -ENOMEM;
 
@@ -290,7 +291,7 @@ static int sbi_cpuidle_init_cpu(struct device *dev, int cpu)
 	unsigned int state_count = 0;
 	int ret = 0;
 
-	drv = devm_kzalloc(dev, sizeof(*drv), GFP_KERNEL);
+	drv = devm_kzalloc_obj(dev, *drv);
 	if (!drv)
 		return -ENOMEM;
 
@@ -303,8 +304,8 @@ static int sbi_cpuidle_init_cpu(struct device *dev, int cpu)
 	drv->states[0].exit_latency = 1;
 	drv->states[0].target_residency = 1;
 	drv->states[0].power_usage = UINT_MAX;
-	strcpy(drv->states[0].name, "WFI");
-	strcpy(drv->states[0].desc, "RISC-V WFI");
+	strscpy(drv->states[0].name, "WFI");
+	strscpy(drv->states[0].desc, "RISC-V WFI");
 
 	/*
 	 * If no DT idle states are detected (ret == 0) let the driver
@@ -379,7 +380,7 @@ static int sbi_pd_init(struct device_node *np)
 	if (!pd)
 		goto out;
 
-	pd_provider = kzalloc(sizeof(*pd_provider), GFP_KERNEL);
+	pd_provider = kzalloc_obj(*pd_provider);
 	if (!pd_provider)
 		goto free_pd;
 

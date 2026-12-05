@@ -427,3 +427,5 @@ module_platform_driver(mt6359_fg_driver);
 
 MODULE_DESCRIPTION("MediaTek MT6359 fuel gauge (coulomb counter)");
 MODULE_LICENSE("GPL");
+
+MODULE_IMPORT_NS("IIO_CONSUMER");

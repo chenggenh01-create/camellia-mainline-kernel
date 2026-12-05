@@ -719,47 +719,110 @@ static struct cfg80211_ops mtk_wlan_ops = {
 #endif
 };
 #else /* CFG_ENABLE_UNIFY_WIPHY */
-/*
- * a22x: cfg80211_ops signatures of the mainline kernel (7.x) - wireless_dev
- * instead of net_device, MLO link ids, per-radio indices. The vendor
- * mtk_cfg_* dispatchers keep their 4.14 signatures; these adapt.
- */
-static int a22x_add_key(struct wiphy *w, struct net_device *nd, int link_id, u8 idx,
-			bool pairwise, const u8 *mac, struct key_params *p)
-{ return mtk_cfg_add_key(w, nd, idx, pairwise, mac, p); }
-static int a22x_get_key(struct wiphy *w, struct net_device *nd, int link_id, u8 idx,
-			bool pairwise, const u8 *mac, void *cookie,
-			void (*cb)(void *cookie, struct key_params *))
-{ return mtk_cfg_get_key(w, nd, idx, pairwise, mac, cookie, cb); }
-static int a22x_del_key(struct wiphy *w, struct net_device *nd, int link_id, u8 idx,
-			bool pairwise, const u8 *mac)
-{ return mtk_cfg_del_key(w, nd, idx, pairwise, mac); }
-static int a22x_set_default_mgmt_key(struct wiphy *w, struct net_device *nd, int link_id, u8 idx)
-{ return mtk_cfg_set_default_mgmt_key(w, nd, idx); }
+/* Adapt cfg80211 callbacks to the vendor STA and P2P dispatchers. */
+static int a22x_add_key(struct wiphy *w, struct wireless_dev *wd, int link_id,
+			u8 idx, enum nl80211_key_type type, const u8 *mac,
+			struct key_params *params)
+{
+	if (!wd->netdev || (type != NL80211_KEYTYPE_GROUP &&
+			   type != NL80211_KEYTYPE_PAIRWISE))
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_add_key(w, wd->netdev, idx,
+			       type == NL80211_KEYTYPE_PAIRWISE, mac, params);
+}
+
+static int a22x_get_key(struct wiphy *w, struct wireless_dev *wd, int link_id,
+			u8 idx, enum nl80211_key_type type, const u8 *mac,
+			void *cookie, void (*cb)(void *, struct key_params *))
+{
+	if (!wd->netdev || (type != NL80211_KEYTYPE_GROUP &&
+			   type != NL80211_KEYTYPE_PAIRWISE))
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_get_key(w, wd->netdev, idx,
+			       type == NL80211_KEYTYPE_PAIRWISE, mac, cookie, cb);
+}
+
+static int a22x_del_key(struct wiphy *w, struct wireless_dev *wd, int link_id,
+			u8 idx, enum nl80211_key_type type, const u8 *mac)
+{
+	if (!wd->netdev || (type != NL80211_KEYTYPE_GROUP &&
+			   type != NL80211_KEYTYPE_PAIRWISE))
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_del_key(w, wd->netdev, idx,
+			       type == NL80211_KEYTYPE_PAIRWISE, mac);
+}
+
+static int a22x_set_default_mgmt_key(struct wiphy *w, struct wireless_dev *wd,
+				    int link_id, u8 idx)
+{
+	if (!wd->netdev)
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_set_default_mgmt_key(w, wd->netdev, idx);
+}
+
 static int a22x_set_default_key(struct wiphy *w, struct net_device *nd, int link_id, u8 idx,
 				bool uc, bool mc)
 { return mtk_cfg_set_default_key(w, nd, idx, uc, mc); }
-static int a22x_get_station(struct wiphy *w, struct net_device *nd, const u8 *mac,
+static int a22x_get_station(struct wiphy *w, struct wireless_dev *wd, const u8 *mac,
 			    struct station_info *si)
-{ return mtk_cfg_get_station(w, nd, mac, si); }
+{
+	if (!wd->netdev)
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_get_station(w, wd->netdev, mac, si);
+}
+
 #if CFG_SUPPORT_TDLS
-static int a22x_change_station(struct wiphy *w, struct net_device *nd, const u8 *mac,
+static int a22x_change_station(struct wiphy *w, struct wireless_dev *wd, const u8 *mac,
 			       struct station_parameters *sp)
-{ return mtk_cfg_change_station(w, nd, mac, sp); }
-static int a22x_add_station(struct wiphy *w, struct net_device *nd, const u8 *mac,
+{
+	if (!wd->netdev)
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_change_station(w, wd->netdev, mac, sp);
+}
+
+static int a22x_add_station(struct wiphy *w, struct wireless_dev *wd, const u8 *mac,
 			    struct station_parameters *sp)
-{ return mtk_cfg_add_station(w, nd, mac, sp); }
+{
+	if (!wd->netdev)
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_add_station(w, wd->netdev, mac, sp);
+}
+
 static int a22x_tdls_mgmt(struct wiphy *w, struct net_device *nd, const u8 *peer, int link_id,
 			  u8 action, u8 token, u16 status, u32 peer_cap, bool initiator,
 			  const u8 *buf, size_t len)
 { return mtk_cfg_tdls_mgmt(w, nd, peer, action, token, status, peer_cap, initiator, buf, len); }
 #endif
-static int a22x_del_station(struct wiphy *w, struct net_device *nd,
+static int a22x_del_station(struct wiphy *w, struct wireless_dev *wd,
 			    struct station_del_parameters *sp)
-{ return mtk_cfg_del_station(w, nd, sp); }
+{
+	if (!wd->netdev)
+		return -EOPNOTSUPP;
+
+	return mtk_cfg_del_station(w, wd->netdev, sp);
+}
+
+/* cfg80211 assigns cookies for both off-channel requests and TX. */
 static int a22x_remain_on_channel(struct wiphy *w, struct wireless_dev *wd,
-				  struct ieee80211_channel *ch, unsigned int dur, u64 *cookie)
-{ return mtk_cfg_remain_on_channel(w, wd, ch, dur, cookie); }
+				  struct ieee80211_channel *ch, unsigned int dur,
+				  u64 cookie, const u8 *rx_addr)
+{
+	return mtk_cfg_remain_on_channel(w, wd, ch, dur, &cookie);
+}
+
+static int a22x_mgmt_tx(struct wiphy *w, struct wireless_dev *wd,
+			struct cfg80211_mgmt_tx_params *params, u64 cookie)
+{
+	return mtk_cfg_mgmt_tx(w, wd, params, &cookie);
+}
+
 #if (CFG_SUPPORT_DFS_MASTER == 1)
 static int a22x_start_radar_detection(struct wiphy *w, struct net_device *nd,
 				      struct cfg80211_chan_def *cd, u32 cac_ms, int link_id)
@@ -829,7 +892,7 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	/* Action Frame TX/RX */
 	.remain_on_channel = a22x_remain_on_channel,
 	.cancel_remain_on_channel = mtk_cfg_cancel_remain_on_channel,
-	.mgmt_tx = mtk_cfg_mgmt_tx,
+	.mgmt_tx = a22x_mgmt_tx,
 	/* .mgmt_tx_cancel_wait        = mtk_cfg80211_mgmt_tx_cancel_wait, */
 #if KERNEL_VERSION(5, 8, 0) > CFG80211_VERSION_CODE
 	.mgmt_frame_register = mtk_cfg_mgmt_frame_register,
@@ -3092,7 +3155,6 @@ static const struct net_device_ops wlan_netdev_ops = {
 	.ndo_stop = wlanStop,
 	.ndo_set_rx_mode = wlanSetMulticastList,
 	.ndo_get_stats = wlanGetStats,
-	.ndo_do_ioctl = wlanDoIOCTL,
 	.ndo_start_xmit = wlanHardStartXmit,
 	.ndo_init = wlanInit,
 	.ndo_uninit = wlanUninit,

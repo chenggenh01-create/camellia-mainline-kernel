@@ -1,8 +1,11 @@
 # Camellia mainline kernel
 
-Linux 6.18.0-rc1 for the Xiaomi Redmi Note 10 5G / POCO M3 Pro 5G
-(`camellia`, MediaTek MT6833). The source baseline comes from
+Linux 7.4-rc5 for the Xiaomi Redmi Note 10 5G / POCO M3 Pro 5G
+(`camellia`, MediaTek MT6833). This branch merges
+[upstream Linux v7.4-rc5](https://github.com/torvalds/linux/tree/v7.4-rc5)
+with the Camellia port based on
 [MT6833-Mainline/linux-mt6833 at e1f1db0](https://github.com/MT6833-Mainline/linux-mt6833/commit/e1f1db0c92b6bc235a24c62f7bac72108c89fcd2).
+The phone test results below were recorded on the Linux 6.18.0-rc1 port.
 
 The Deepin Live test image booted with six CPUs and a working display,
 FT8722 touchscreen and USB serial console. The onboard Wi-Fi scanned,

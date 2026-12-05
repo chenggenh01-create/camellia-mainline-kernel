@@ -61,7 +61,7 @@
 
 /* MFGPLL uses a /4 post-divider through 950 MHz. */
 static const struct mtk_pll_div_table mfgpll_div_table[] = {
-	{ 0, 3800 * MHZ },
+	{ 0, 3800UL * MHZ },
 	{ 1, 1900 * MHZ },
 	{ 2,  950 * MHZ },
 	{ 3,  375 * MHZ },
@@ -196,7 +196,7 @@ static int clk_mt6833_apmixed_probe(struct platform_device *pdev)
 	if (!clk_data)
 		return -ENOMEM;
 
-	r = mtk_clk_register_plls(node, plls, ARRAY_SIZE(plls), clk_data);
+	r = mtk_clk_register_plls(&pdev->dev, plls, ARRAY_SIZE(plls), clk_data);
 	if (r)
 		return r;
 

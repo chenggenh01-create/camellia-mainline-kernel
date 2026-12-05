@@ -16,7 +16,6 @@
  */
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/mod_devicetable.h>
 #include <linux/init.h>
 #include <linux/device.h>
 #include <linux/platform_device.h>
@@ -247,7 +246,7 @@ static int cpcap_rtc_probe(struct platform_device *pdev)
 	struct cpcap_rtc *rtc;
 	int err;
 
-	rtc = devm_kzalloc(dev, sizeof(*rtc), GFP_KERNEL);
+	rtc = devm_kzalloc_obj(dev, *rtc);
 	if (!rtc)
 		return -ENOMEM;
 
@@ -268,7 +267,6 @@ static int cpcap_rtc_probe(struct platform_device *pdev)
 		return err;
 
 	rtc->alarm_irq = platform_get_irq(pdev, 0);
-	rtc->alarm_enabled = true;
 	err = devm_request_threaded_irq(dev, rtc->alarm_irq, NULL,
 					cpcap_rtc_alarm_irq,
 					IRQF_TRIGGER_NONE | IRQF_ONESHOT,

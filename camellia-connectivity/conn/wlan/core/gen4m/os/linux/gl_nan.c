@@ -157,7 +157,6 @@ const struct net_device_ops nan_netdev_ops = {
 	.ndo_stop = nanStop,
 	.ndo_set_rx_mode = nanSetMulticastList,
 	.ndo_get_stats = nanGetStats,
-	.ndo_do_ioctl = nanDoIOCTL,
 	.ndo_start_xmit = nanHardStartXmit,
 	.ndo_select_queue = wlanSelectQueue,
 	.ndo_init = nanInit,
