@@ -104,6 +104,8 @@ aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static -s \
 aarch64-linux-gnu-gcc -Os -ffreestanding -fno-stack-protector -static -nostdlib -s \
     -Wl,-z,max-page-size=4096 -o root/usr/local/sbin/camellia-ovl-opaque \
     "$workspace/camellia-ovl-opaque.c"
+install -m 0755 "$workspace/camellia-grow-state" root/usr/local/sbin/camellia-grow-state
+sh -n root/usr/local/sbin/camellia-grow-state
 sh -n root/init
 cc -O2 -o usr/gen_init_cpio "$kernel/usr/gen_init_cpio.c"
 bash "$kernel/usr/gen_initramfs.sh" -o "$stage/deepin.cpio" \

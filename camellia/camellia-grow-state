@@ -1,0 +1,110 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+export LC_ALL=C
+
+userdata=$1
+source=$2
+base=/run/live/base
+name=camellia-state
+partition_uuid=$3
+expanded_uuid=$4
+gib_sectors=2097152
+original_bytes=8589934592
+expanded_bytes=34359738368
+
+log() {
+    printf '[Deepin] %s\n' "$*" >&2
+    printf '[Deepin] %s\n' "$*" >/dev/console
+}
+
+base_exec() {
+    tool=$1
+    shift
+    "$base/lib/ld-linux-aarch64.so.1" --library-path "$base/lib/aarch64-linux-gnu" \
+        "$base/usr/$tool" "$@"
+}
+
+mapper() {
+    base_exec sbin/dmsetup --noudevrules --noudevsync "$@"
+}
+
+check_clone() {
+    fsck_status=0
+    base_exec sbin/e2fsck -f -p "$target" >&2 || fsck_status=$?
+    [ "$fsck_status" -le 1 ]
+}
+
+# These extents were read in full and are separate from the ISO and old state.
+[ "$(base_exec sbin/blkid -p -s PART_ENTRY_UUID -o value "$userdata")" = "$partition_uuid" ]
+[ "$(base_exec sbin/blockdev --getsize64 "$userdata")" -eq 116232519680 ]
+[ "$(base_exec sbin/blockdev --getsize64 "$source")" -eq "$original_bytes" ]
+loop=$(basename "$source")
+[ "$(cat "/sys/class/block/$loop/loop/offset")" -eq 67645734912 ]
+printf "%s\n" "$expanded_uuid" | grep -Eq "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+[ "$(base_exec sbin/blkid -p -s UUID -o value "$source")" != "$expanded_uuid" ]
+
+device=$(cat "/sys/class/block/$(basename "$userdata")/dev")
+logical=0
+table=/run/camellia-state.dm
+: > "$table"
+for extent in 17:1 19:4 24:1 28:3 32:1 37:4 44:4 52:2 57:5 89:3 93:4; do
+    offset=$((gib_sectors * ${extent%:*}))
+    length=$((gib_sectors * ${extent#*:}))
+    printf '%s %s linear %s %s\n' "$logical" "$length" "$device" "$offset" >> "$table"
+    logical=$((logical + length))
+done
+[ "$((logical * 512))" -eq "$expanded_bytes" ]
+
+if [ ! -c /dev/mapper/control ]; then
+    mkdir -p /dev/mapper
+    minor=$(awk '$2 == "device-mapper" { print $1 }' /proc/misc)
+    [ -n "$minor" ]
+    mknod /dev/mapper/control c 10 "$minor"
+fi
+mapper create "$name" --table "$(cat "$table")" >&2
+trap 'mapper remove "$name" >&2 || true' EXIT
+
+minor=$(mapper info -c --noheadings -o minor "$name" | awk '{ print $1 }')
+target=/dev/dm-$minor
+[ -b "$target" ]
+[ "$(base_exec sbin/blockdev --getsize64 "$target")" -eq "$expanded_bytes" ]
+
+# A completed migration is identified by its UUID and full filesystem size.
+target_uuid=$(base_exec sbin/blkid -p -s UUID -o value "$target" 2>/dev/null || true)
+if [ "$target_uuid" != "$expanded_uuid" ]; then
+    log "Checking empty space for the 32 GiB persistence volume"
+    if ! base_exec bin/cmp -s -n "$expanded_bytes" "$target" /dev/zero; then
+        log "Expansion area contains data or could not be read. Retaining the 8 GiB volume."
+        exit 1
+    fi
+
+    log "Copying the existing Deepin persistence volume"
+    base_exec bin/dd if="$source" of="$target" bs=4M count=2048 conv=fsync >&2
+    base_exec bin/cmp -s -n "$original_bytes" "$source" "$target"
+    check_clone
+
+    log "Expanding the copied filesystem"
+    base_exec sbin/resize2fs "$target" >&2
+    base_exec sbin/tune2fs -O metadata_csum_seed "$target" >&2
+    check_clone
+
+    # Copying the old volume may carry a stale boot marker.
+    probe=/run/camellia-grown-state
+    mkdir -p "$probe"
+    mount -t ext4 -o noatime "$target" "$probe"
+    trap 'umount "$probe"; mapper remove "$name" >&2 || true' EXIT
+    [ -d "$probe/upper" ] && [ -d "$probe/work" ]
+    rm -f "$probe/.boot-in-progress"
+    sync -f "$probe"
+    umount "$probe"
+    trap 'mapper remove "$name" >&2 || true' EXIT
+    base_exec sbin/tune2fs -U "$expanded_uuid" "$target" >&2
+fi
+
+[ "$(base_exec sbin/blkid -p -s UUID -o value "$target")" = "$expanded_uuid" ]
+blocks=$(base_exec sbin/tune2fs -l "$target" | awk '/^Block count:/ { print $3 }')
+block_size=$(base_exec sbin/tune2fs -l "$target" | awk '/^Block size:/ { print $3 }')
+[ "$((blocks * block_size))" -eq "$expanded_bytes" ]
+trap - EXIT
+printf '%s\n' "$target"

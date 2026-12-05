@@ -175,6 +175,16 @@ initramfs checks the partition capacity, ISO size and volume UUID before
 mounting it. If the preceding persistent boot did not complete, the next boot
 uses a temporary write layer. The `.boot-in-progress` marker in the
 persistence volume must be cleared before retrying a failed boot.
+
+For the tested 32 GiB layout, keep the source configuration at offset
+63 GiB with an 8 GiB size. Add
+`camellia.persistence-expand=<userdata-PARTUUID>,<new-ext4-UUID>` to select
+the expanded volume. Use a new UUID for the ext4 copy. The helper
+checks the partition identity and size and requires all destination
+extents to be empty before copying. It checks and grows the copy before
+assigning its new UUID. Later boots use that UUID to find the copy.
+The original 8 GiB volume remains available as a fallback.
+
 Add `camellia.defer-wireless` to start wireless 60 seconds after the
 service starts. Pass `live-apps` as the tenth archive argument to include
 the Deepin package source and create desktop shortcuts for system apps.

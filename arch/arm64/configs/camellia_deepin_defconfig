@@ -1603,7 +1603,8 @@ CONFIG_BLK_DEV_BSG=y
 # end of SCSI device support
 
 # CONFIG_ATA is not set
-# CONFIG_MD is not set
+CONFIG_MD=y
+CONFIG_BLK_DEV_DM=y
 # CONFIG_TARGET_CORE is not set
 # CONFIG_FUSION is not set
 

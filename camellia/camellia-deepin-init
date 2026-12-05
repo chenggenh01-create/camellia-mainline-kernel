@@ -32,6 +32,7 @@ persistence_uuid=
 persistence_offset=48
 persistence_size=4
 defer_wireless=
+expand_persistence=
 for bootarg in $(cat /proc/cmdline); do
     case "$bootarg" in
         camellia.persistence=*)
@@ -44,6 +45,9 @@ for bootarg in $(cat /proc/cmdline); do
                     persistence_uuid=${volume_location%,*}
                     ;;
             esac
+            ;;
+        camellia.persistence-expand=*)
+            expand_persistence=${bootarg#*=}
             ;;
         camellia.defer-wireless)
             defer_wireless=1
@@ -90,6 +94,17 @@ if [ -n "$persistence_uuid" ]; then
         "$(cat /sys/class/block/nbd0/size)" "$persistence_uuid" \
         "$persistence_offset" "$persistence_size") ||
         fail 'cannot attach the Deepin persistence volume'
+    case "$expand_persistence" in
+        *,*)
+            if grown_state=$(/usr/local/sbin/camellia-grow-state "$userdata" "$state_device" \
+                "${expand_persistence%,*}" "${expand_persistence#*,}" \
+                2>/run/camellia-persistence-grow.log); then
+                state_device=$grown_state
+            else
+                printf "[Deepin] Expanded persistence unavailable. Using the original volume.\n" >/dev/console
+            fi
+            ;;
+    esac
     state=/run/live/state
     mkdir -p "$state"
     mount -t ext4 -o noatime "$state_device" "$state" ||
