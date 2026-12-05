@@ -38,6 +38,12 @@
                 reg = <0 0x90000000 0 0x07710000>;
                 no-map;
             };
+
+            /* Repeated memory tests returned corrupt pages in this range. */
+            memory@a7000000 {
+                reg = <0 0xa7000000 0 0x03000000>;
+                no-map;
+            };
         };
     };
 };

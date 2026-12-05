@@ -139,6 +139,19 @@ With persistence and the GPU bundle enabled, GPU initialization waits 50
 seconds before LightDM starts. This gives other boot services time to settle
 while still enabling Xorg glamor for the first desktop session.
 
+The Camellia kernel configuration enables POSIX message queues so systemd
+can mount `/dev/mqueue` for Deepin's Lastore backend. On the tested phone,
+memory integrity tests also found errors in the physical address range
+`0xa7000000` through `0xa9ffffff`. Apply the RAM reservation overlay after
+preparing the boot DTB and use the resulting DTB when packaging the image.
+
+```sh
+dtc -q -@ -I dts -O dtb -o "$build/camellia-ram-reservation.dtbo" \
+  camellia/camellia-ram-reservation.dts
+fdtoverlay -i "$build/camellia-gpu.dtb" -o "$build/camellia-gpu-reserved.dtb" \
+  "$build/camellia-ram-reservation.dtbo"
+```
+
 Deepin also stores the KWin effects mode per user. If window animations
 are disabled, run the following as the logged-in desktop user to select
 full OpenGL effects and check the compositor renderer.
@@ -151,6 +164,21 @@ busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
 The tested X11 session reported active OpenGL compositing and `Mali-G57
 (Panfrost)` as the renderer. Deepin saves the setting in the persistent
 volume when one is mounted.
+
+For the Deepin App Store package `netease.cloud.music.otohime` (NetEase
+Cloud Music), an application-specific software rendering option resolved
+repeated Chromium GPU subprocess failures in version `3.1.41.2`. Copy the
+package's `entries/applications/open-orpheus.desktop` into
+`~/.local/share/applications/open-orpheus.desktop` under the desktop user's
+home directory and set its `Exec` line to the following.
+
+```ini
+Exec=/opt/apps/netease.cloud.music.otohime/files/open-orpheus --disable-gpu --disable-gpu-compositing
+```
+
+The package files live under `/opt/apps/netease.cloud.music.otohime/`.
+If the desktop shortcut points to a missing system launcher, point it to
+the per-user copy. KWin continues to use Panfrost for desktop compositing.
 
 `camellia/` contains the device tree overlays and Deepin Live integration
 sources. `camellia-connectivity/` contains the Wi-Fi driver source based on
