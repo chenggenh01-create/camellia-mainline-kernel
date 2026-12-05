@@ -662,6 +662,124 @@ static const struct drm_mode_config_funcs simpledrm_mode_config_funcs = {
 #define CAMELLIA_DSI_VFP_60HZ		1290
 #define CAMELLIA_DSI_VFP_90HZ		54
 
+#define CAMELLIA_RDMA_INTSTA		0x004
+#define CAMELLIA_RDMA_FRAME_END		BIT(2)
+#define CAMELLIA_RDMA_FIFO_UNDERFLOW	BIT(4)
+#define CAMELLIA_RDMA_GLOBAL_CON	0x010
+#define CAMELLIA_RDMA_ENABLE		BIT(0)
+#define CAMELLIA_RDMA_MEMORY_MODE	BIT(1)
+#define CAMELLIA_RDMA_WIDTH		0x014
+#define CAMELLIA_RDMA_HEIGHT		0x018
+#define CAMELLIA_RDMA_MEM_CON		0x024
+#define CAMELLIA_RDMA_MEM_PITCH		0x02c
+#define CAMELLIA_RDMA_MEM_GMC		0x030
+#define CAMELLIA_RDMA_MEM_START		0xf00
+
+/* LK's packed a8r8g8b8 layout uses the RDMA RGBA8888 format code. */
+#define CAMELLIA_RDMA_FMT_RGBA8888	(2 << 4)
+#define CAMELLIA_RDMA_DIRECT_GMC	0x40402020
+
+struct camellia_scanout {
+	void __iomem *dsi;
+	void __iomem *rdma;
+	u32 start;
+	u32 control;
+	u32 format;
+	u32 pitch;
+	u32 gmc;
+	u32 address;
+};
+
+static void simpledrm_camellia_restore_scanout(void *data)
+{
+	struct camellia_scanout *scanout = data;
+	void __iomem *rdma = scanout->rdma;
+
+	writel(0, scanout->dsi + CAMELLIA_DSI_START);
+	writel(scanout->control & ~CAMELLIA_RDMA_ENABLE,
+	       rdma + CAMELLIA_RDMA_GLOBAL_CON);
+	writel(scanout->format, rdma + CAMELLIA_RDMA_MEM_CON);
+	writel(scanout->pitch, rdma + CAMELLIA_RDMA_MEM_PITCH);
+	writel(scanout->gmc, rdma + CAMELLIA_RDMA_MEM_GMC);
+	writel(scanout->address, rdma + CAMELLIA_RDMA_MEM_START);
+	writel(scanout->control, rdma + CAMELLIA_RDMA_GLOBAL_CON);
+	writel(scanout->start, scanout->dsi + CAMELLIA_DSI_START);
+}
+
+static void simpledrm_camellia_init_scanout(struct drm_sysfb_device *sysfb,
+					  const struct resource *resource,
+					  void __iomem *dsi,
+					  const struct resource *fb)
+{
+	struct drm_device *dev = &sysfb->dev;
+	struct camellia_scanout *scanout;
+	void __iomem *rdma;
+	u32 status;
+	int ret;
+
+	if (resource_size(resource) < CAMELLIA_RDMA_MEM_START + sizeof(u32) ||
+	    sysfb->fb_format->format != DRM_FORMAT_ARGB8888 ||
+	    sysfb->fb_pitch != 4352 || fb->start != 0x7ba10000)
+		return;
+
+	rdma = devm_ioremap_resource(dev->dev, resource);
+	if (IS_ERR(rdma)) {
+		drm_warn(dev, "could not map the Camellia RDMA handoff registers\n");
+		return;
+	}
+
+	scanout = devm_kzalloc(dev->dev, sizeof(*scanout), GFP_KERNEL);
+	if (!scanout)
+		return;
+
+	scanout->start = readl(dsi + CAMELLIA_DSI_START);
+	scanout->control = readl(rdma + CAMELLIA_RDMA_GLOBAL_CON);
+	if (scanout->start != 1 || scanout->control != 0x101 ||
+	    readl(rdma + CAMELLIA_RDMA_WIDTH) != sysfb->fb_mode.hdisplay ||
+	    readl(rdma + CAMELLIA_RDMA_HEIGHT) != sysfb->fb_mode.vdisplay) {
+		drm_warn(dev, "Camellia RDMA does not match the LK handoff\n");
+		return;
+	}
+
+	scanout->dsi = dsi;
+	scanout->rdma = rdma;
+	scanout->format = readl(rdma + CAMELLIA_RDMA_MEM_CON);
+	scanout->pitch = readl(rdma + CAMELLIA_RDMA_MEM_PITCH);
+	scanout->gmc = readl(rdma + CAMELLIA_RDMA_MEM_GMC);
+	scanout->address = readl(rdma + CAMELLIA_RDMA_MEM_START);
+
+	/*
+	 * The inherited overlay path can starve RDMA even when simpledrm has
+	 * filled the reserved framebuffer. Feed the same buffer to RDMA
+	 * directly while keeping LK's downstream routing and panel timings.
+	 */
+	writel(0, dsi + CAMELLIA_DSI_START);
+	writel(scanout->control & ~CAMELLIA_RDMA_ENABLE,
+	       rdma + CAMELLIA_RDMA_GLOBAL_CON);
+	writel(CAMELLIA_RDMA_FMT_RGBA8888, rdma + CAMELLIA_RDMA_MEM_CON);
+	writel(sysfb->fb_pitch, rdma + CAMELLIA_RDMA_MEM_PITCH);
+	writel(CAMELLIA_RDMA_DIRECT_GMC, rdma + CAMELLIA_RDMA_MEM_GMC);
+	writel(lower_32_bits(fb->start), rdma + CAMELLIA_RDMA_MEM_START);
+	writel((u32)~(CAMELLIA_RDMA_FRAME_END | CAMELLIA_RDMA_FIFO_UNDERFLOW),
+	       rdma + CAMELLIA_RDMA_INTSTA);
+	writel(scanout->control | CAMELLIA_RDMA_MEMORY_MODE,
+	       rdma + CAMELLIA_RDMA_GLOBAL_CON);
+	writel(scanout->start, dsi + CAMELLIA_DSI_START);
+
+	ret = readl_poll_timeout(rdma + CAMELLIA_RDMA_INTSTA, status,
+				 status & CAMELLIA_RDMA_FRAME_END, 200, 50000);
+	if (ret || (status & CAMELLIA_RDMA_FIFO_UNDERFLOW)) {
+		simpledrm_camellia_restore_scanout(scanout);
+		drm_warn(dev, "Camellia RDMA direct scanout did not complete a clean frame\n");
+		return;
+	}
+
+	ret = devm_add_action_or_reset(dev->dev,
+				       simpledrm_camellia_restore_scanout, scanout);
+	if (!ret)
+		drm_info(dev, "Camellia RDMA is scanning out the boot framebuffer directly\n");
+}
+
 static void simpledrm_camellia_restore_refresh(void *data)
 {
 	void __iomem *regs = (void __iomem *)data;
@@ -671,11 +789,14 @@ static void simpledrm_camellia_restore_refresh(void *data)
 }
 
 static void simpledrm_camellia_init_refresh(struct platform_device *pdev,
-					  struct drm_device *dev,
-					  struct drm_display_mode *mode)
+					  struct drm_sysfb_device *sysfb,
+					  const struct resource *fb)
 {
+	struct drm_device *dev = &sysfb->dev;
+	struct drm_display_mode *mode = &sysfb->fb_mode;
 	struct device_node *dsi;
-	struct resource resource;
+	struct resource resource, rdma_resource;
+	bool has_rdma;
 	void __iomem *regs;
 	u32 status;
 	int ret;
@@ -689,6 +810,7 @@ static void simpledrm_camellia_init_refresh(struct platform_device *pdev,
 
 	ret = of_device_is_compatible(dsi, "xiaomi,camellia-dsi-handoff") ?
 		of_address_to_resource(dsi, 0, &resource) : -EINVAL;
+	has_rdma = !ret && !of_address_to_resource(dsi, 1, &rdma_resource);
 	of_node_put(dsi);
 	if (ret || resource_size(&resource) < CAMELLIA_DSI_VACT + sizeof(u32))
 		return;
@@ -734,6 +856,9 @@ static void simpledrm_camellia_init_refresh(struct platform_device *pdev,
 
 	mode->clock = DIV_ROUND_CLOSEST(mode->htotal * mode->vtotal * 90, 1000);
 	drm_info(dev, "Camellia DSI handoff switched to 90 Hz\n");
+
+	if (has_rdma)
+		simpledrm_camellia_init_scanout(sysfb, &rdma_resource, regs, fb);
 }
 
 static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
@@ -1009,7 +1134,7 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	if (ret)
 		return ERR_PTR(ret);
 
-	simpledrm_camellia_init_refresh(pdev, dev, &sysfb->fb_mode);
+	simpledrm_camellia_init_refresh(pdev, sysfb, mem);
 	drm_mode_config_reset(dev);
 
 	return sdev;
