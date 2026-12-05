@@ -58,6 +58,11 @@ if [ -n "$power_bundle" ]; then
     done
     install -m 0755 "$workspace/camellia-power-start" root/camellia/power/start
     install -m 0644 "$workspace/camellia-power.service" root/camellia/
+    if [ -f "$power_bundle/leds-mt6360.ko" ]; then
+        install -m 0644 "$power_bundle/leds-mt6360.ko" root/camellia/power/
+        install -m 0755 "$workspace/camellia-torch.py" root/camellia/
+        install -m 0644 "$workspace/camellia-torch.desktop" root/camellia/
+    fi
 fi
 if [ -n "$speaker_build" ]; then
     install -d root/camellia/speaker

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Flashlight
+Name[zh_CN]=手电筒
+Exec=/usr/local/bin/camellia-torch
+Icon=preferences-system-power
+Terminal=false
+Categories=Utility;

@@ -2,7 +2,7 @@
 if [ "$(id -un)" = liveuser ]; then
     camellia_desktop=$(xdg-user-dir DESKTOP)
     if [ -d "$camellia_desktop" ] && [ "$camellia_desktop" != "$HOME" ]; then
-        for camellia_application in dde-file-manager deepin-terminal deepin-app-store deepin-deb-installer; do
+        for camellia_application in dde-file-manager deepin-terminal deepin-app-store deepin-deb-installer camellia-torch; do
             camellia_source="/usr/share/applications/$camellia_application.desktop"
             camellia_shortcut="$camellia_desktop/$camellia_application.desktop"
             if [ -f "$camellia_source" ] && [ ! -e "$camellia_shortcut" ]; then

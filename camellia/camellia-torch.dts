@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/leds/common.h>
+
+&{/soc/i2c@11e01000/pmic@34} {
+    led-controller {
+        compatible = "mediatek,mt6360-led";
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        led@4 {
+            reg = <4>;
+            color = <LED_COLOR_ID_WHITE>;
+            function = LED_FUNCTION_TORCH;
+            function-enumerator = <1>;
+            led-max-microamp = <50000>;
+            flash-max-microamp = <50000>;
+            flash-max-timeout-us = <64000>;
+            default-state = "off";
+        };
+
+        led@5 {
+            reg = <5>;
+            color = <LED_COLOR_ID_WHITE>;
+            function = LED_FUNCTION_TORCH;
+            function-enumerator = <2>;
+            led-max-microamp = <50000>;
+            flash-max-microamp = <50000>;
+            flash-max-timeout-us = <64000>;
+            default-state = "off";
+        };
+    };
+};

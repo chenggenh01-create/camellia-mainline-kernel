@@ -190,6 +190,13 @@ if [ -d /camellia/power ]; then
         printf '[Deepin] Could not stage the Camellia power service\n' >/dev/console
     fi
 fi
+if [ -f /camellia/camellia-torch.desktop ]; then
+    mkdir -p /newroot/usr/local/bin /newroot/usr/share/applications &&
+        cp /camellia/camellia-torch.py /newroot/usr/local/bin/camellia-torch &&
+        chmod 0755 /newroot/usr/local/bin/camellia-torch &&
+        cp /camellia/camellia-torch.desktop /newroot/usr/share/applications/ ||
+        printf '[Deepin] Could not stage the flashlight app\n' >/dev/console
+fi
 if [ -d /camellia/gpu ] && { [ -z "$persistence_uuid" ] || [ "$write_layer" = /run/live/state ]; }; then
     units=/run/systemd/system
     if mkdir -p "$units/graphical.target.wants" &&

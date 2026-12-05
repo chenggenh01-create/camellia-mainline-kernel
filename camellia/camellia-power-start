@@ -12,3 +12,12 @@ load_module mt6360_core mt6360-core
 load_module mt6360_adc mt6360-adc
 load_module mt6360_charger
 load_module mt6359_fuel_gauge mt6359-fuel-gauge
+
+if [ -f ./leds-mt6360.ko ]; then
+    load_module leds_mt6360 leds-mt6360
+    for channel in 1 2; do
+        brightness="/sys/class/leds/white:torch-$channel/brightness"
+        chgrp video "$brightness"
+        chmod g+w "$brightness"
+    done
+fi

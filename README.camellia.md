@@ -52,6 +52,22 @@ The first three arguments are the workspace, output archive and Wi-Fi bundle.
 The workspace also needs the Alpine aarch64 minirootfs and matching
 touchscreen firmware named in the script.
 
+For the rear flashlight, add `leds-mt6360.ko` from
+`$build/drivers/leds/flash/` to the power bundle. Apply the flashlight
+overlay to the boot DTB after adding the MT6360 power node. Here
+`$boot_dtb` is the path to the prepared boot DTB.
+
+```sh
+cpp -nostdinc -undef -x assembler-with-cpp -I include camellia/camellia-torch.dts |
+  dtc -q -@ -I dts -O dtb -o "$build/camellia-torch.dtbo"
+fdtoverlay -i "$boot_dtb" -o "$build/camellia-with-torch.dtb" "$build/camellia-torch.dtbo"
+```
+
+Use `camellia-with-torch.dtb` when packaging the boot image. The Flashlight
+app requires GTK 3 and `python3-gi`. The `live-apps` archive option adds a
+desktop shortcut. Both LED channels default to off and the desktop switch
+was verified on the phone.
+
 For speaker support, pass the kernel build directory as the fifth argument
 to the archive script. It includes the three speaker modules and the ALSA
 UCM profile. Build the speaker DTB from the power4 device tree:
