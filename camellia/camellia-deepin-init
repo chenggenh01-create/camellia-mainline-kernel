@@ -8,6 +8,29 @@ fail() {
     exec /bin/sh -i </dev/console >/dev/console 2>&1
 }
 
+mount_linglong_cache() (
+    root=$1
+    cache=/var/lib/linglong/cache
+    persistent_cache=/run/live/state/linglong-cache
+    staging_cache=$persistent_cache.migrating
+
+    [ -d "$root/var/lib/linglong" ] || return 0
+    [ ! -L "$root$cache" ] && [ ! -L "$root$persistent_cache" ] || return 1
+    if [ ! -d "$root$cache" ]; then
+        chroot "$root" /usr/bin/install -d -m 0755 -o deepin-linglong \
+            -g deepin-linglong "$cache" || return 1
+    fi
+    # Linglong needs a native filesystem for its own OverlayFS upper directories.
+    if [ ! -d "$root$persistent_cache" ]; then
+        [ ! -e "$root$persistent_cache" ] || return 1
+        rm -rf "$root$staging_cache" &&
+            chroot "$root" /usr/bin/cp -a --preserve=xattr -T -- "$cache" "$staging_cache" &&
+            sync -f "$root$staging_cache" &&
+            mv -T "$root$staging_cache" "$root$persistent_cache" || return 1
+    fi
+    mount --bind "$root$persistent_cache" "$root$cache"
+)
+
 mount -t devtmpfs devtmpfs /dev || fail 'devtmpfs unavailable'
 mount -t proc proc /proc || fail 'proc unavailable'
 mount -t sysfs sysfs /sys || fail 'sysfs unavailable'
@@ -275,9 +298,13 @@ if [ -f /camellia/camellia-auto-rotate.service ]; then
 fi
 /usr/local/sbin/camellia-ovl-opaque apply || printf '[Deepin] Display blending setup failed\n'
 
-printf '[Deepin] Starting systemd from the Live root\n'
 mount --move /run /newroot/run || fail 'cannot transfer the live mounts'
 mount --move /proc /newroot/proc || fail 'cannot transfer proc'
 mount --move /sys /newroot/sys || fail 'cannot transfer sysfs'
 mount --move /dev /newroot/dev || fail 'cannot transfer devtmpfs'
+if [ "$write_layer" = /run/live/state ]; then
+    mount_linglong_cache /newroot ||
+        printf '[Deepin] Could not place the Linglong cache on the persistence volume\n' >/newroot/dev/console
+fi
+printf '[Deepin] Starting systemd from the Live root\n'
 exec /bin/busybox switch_root /newroot /sbin/init
