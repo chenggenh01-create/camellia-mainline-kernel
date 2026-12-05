@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc/pwrap@10026000/pmic/regulators} {
+	/* MT6359 in Linux 7.4 controls each shared VCN33 rail once. */
+	camellia_vcn33_1: ldo_vcn33_1 {
+		regulator-name = "vcn33_1";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <3500000>;
+	};
+
+	camellia_vcn33_2: ldo_vcn33_2 {
+		regulator-name = "vcn33_2";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <3500000>;
+	};
+};
+
+&{/soc/consys@18002000} {
+	vcn33_1_bt-supply = <&camellia_vcn33_1>;
+	vcn33_1_wifi-supply = <&camellia_vcn33_1>;
+	vcn33_2_wifi-supply = <&camellia_vcn33_2>;
+};

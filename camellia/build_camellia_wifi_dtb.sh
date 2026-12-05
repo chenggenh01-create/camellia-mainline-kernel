@@ -30,4 +30,5 @@ set_symbol wifi_vcn33_1_bt "$pmic/regulators/ldo_vcn33_1_bt" 105
 set_symbol wifi_vcn33_1_wifi "$pmic/regulators/ldo_vcn33_1_wifi" 106
 set_symbol wifi_vcn33_2_wifi "$pmic/regulators/ldo_vcn33_2_wifi" 107
 dtc -q -@ -I dts -O dtb -o "$scratch/wifi.dtbo" "$workspace/camellia-wifi.dts"
-fdtoverlay -i "$base" -o "$output" "$scratch/wifi.dtbo"
+dtc -q -@ -I dts -O dtb -o "$scratch/vcn33.dtbo" "$workspace/camellia-wifi-vcn33.dts"
+fdtoverlay -i "$base" -o "$output" "$scratch/wifi.dtbo" "$scratch/vcn33.dtbo"
